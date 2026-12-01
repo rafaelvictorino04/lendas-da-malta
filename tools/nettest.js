@@ -51,6 +51,17 @@ try {
   await sleep(4000);
   const moved = await host.evalJs(`(() => { const c = app.session.game.champs.find(c => !c.bot && c.slot !== app.session.mySlot); return JSON.stringify({x: Math.round(c.x), y: Math.round(c.y), ranks: c.ranks, name: c.name}); })()`);
   console.log('campeão do cliente visto pelo anfitrião:', moved);
+  // frequência de fotografias e previsão local
+  await client.evalJs(`(() => { const w = app.session.world; w.__n = 0; const o = w.applySnapshot.bind(w); w.applySnapshot = (s) => { w.__n++; o(s); }; return 1; })()`);
+  await sleep(3000);
+  console.log('fotografias/s no cliente:', (await client.evalJs('app.session.world.__n')) / 3);
+  const x0 = await client.evalJs(`(() => { const me = app.world.me; app.sendAction({ type: 'move', x: me.rx - 1500, y: me.ry + 1500 }); return Math.round(me.rx); })()`);
+  await sleep(250);
+  const x1 = await client.evalJs('Math.round(app.world.me.rx)');
+  console.log('previsão local: o boneco andou', Math.abs(x1 - x0), 'unidades em 250 ms após o clique');
+  await sleep(2500);
+  const drift = await client.evalJs('Math.round(Math.hypot(app.world.me.rx - app.world.me.x, app.world.me.ry - app.world.me.y))');
+  console.log('diferença entre previsão e anfitrião:', drift, 'unidades');
   await client.evalJs(`app.sendChat('olá malta!')`);
   await sleep(1500);
   const hostChat = await host.evalJs(`document.getElementById('chatlog').innerText`);

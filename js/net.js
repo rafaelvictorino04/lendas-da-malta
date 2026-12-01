@@ -2,7 +2,9 @@
 //  Rede P2P (WebRTC via PeerJS). O anfitrião corre a simulação,
 //  os outros jogadores enviam comandos e recebem "fotografias".
 // =============================================================
-import { MONSTERS, MINION_TYPES } from './config.js';
+import { MONSTERS, MINION_TYPES, MAP_SIZE, WALLS } from './config.js';
+import { NavGrid } from './nav.js';
+import { FX } from './sim.js';
 
 const PREFIX = 'lendas-da-malta-v1-';
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -56,6 +58,7 @@ export class HostNet {
     conn.on('error', () => { /* ignorado */ });
   }
   send(pid, msg) { const c = this.conns.get(pid); if (c && c.open) try { c.send(msg); } catch { /* */ } }
+  buffered(pid) { const c = this.conns.get(pid); const dc = c && c.dataChannel; return dc ? dc.bufferedAmount + (c.bufferSize || 0) * 16000 : 0; }
   broadcast(msg) { for (const c of this.conns.values()) if (c.open) try { c.send(msg); } catch { /* */ } }
   kick(pid) { const c = this.conns.get(pid); if (c) c.close(); }
   close() { try { this.peer && this.peer.destroy(); } catch { /* */ } this.conns.clear(); }
@@ -70,7 +73,8 @@ export class ClientNet {
       let done = false;
       const to = setTimeout(() => { if (!done) { done = true; reject({ type: 'timeout' }); } }, 20000);
       peer.on('open', () => {
-        const conn = peer.connect(PREFIX + code.trim().toUpperCase(), { reliable: true, serialization: 'json' });
+        // canal não ordenado: um pacote perdido não atrasa os seguintes (melhor para jogos)
+        const conn = peer.connect(PREFIX + code.trim().toUpperCase(), { reliable: false, serialization: 'json' });
         this.conn = conn;
         conn.on('open', () => { if (!done) { done = true; clearTimeout(to); resolve(); } });
         conn.on('data', (d) => this.h.onData(d));
@@ -175,10 +179,22 @@ export class ClientWorld {
     this.snapInt = 100;
     this.serverTime = 0;
     this.recvAt = performance.now();
+    this.pred = null;
+    this.lastUpdate = performance.now();
   }
+  // ---- previsão local do movimento do meu campeão
+  predictMove(x, y) {
+    const me = this.me;
+    if (!me || me.dead) return;
+    if (!this.nav) this.nav = new NavGrid(MAP_SIZE, 50, WALLS, 32);
+    const sx = this.pred && !this.pred.done ? this.pred.x : me.rx, sy = this.pred && !this.pred.done ? this.pred.y : me.ry;
+    this.pred = { x: sx, y: sy, path: this.nav.findPath(sx, sy, x, y), done: false, doneAt: 0, blendAt: 0 };
+  }
+  cancelPredict() { this.pred = null; }
   get time() { return this.serverTime + Math.min(0.5, (performance.now() - this.recvAt) / 1000); }
   applySnapshot(s) {
     const now = performance.now();
+    if (s.ts < this.serverTime) return; // chegou fora de ordem: já temos uma mais recente
     if (this.lastSnapAt) this.snapInt = this.snapInt * 0.85 + Math.max(40, Math.min(250, now - this.lastSnapAt)) * 0.15;
     this.lastSnapAt = now;
     this.serverTime = s.ts; this.recvAt = now;
@@ -205,6 +221,8 @@ export class ClientWorld {
   }
   update() {
     const now = performance.now();
+    const dt = Math.min(0.1, (now - this.lastUpdate) / 1000);
+    this.lastUpdate = now;
     for (const e of this.list) {
       if (e.kind === 'proj') {
         const dt = Math.min(0.25, (now - e.t0) / 1000);
@@ -215,6 +233,35 @@ export class ClientWorld {
         e.rx = e.ox + (e.x - e.ox) * k; e.ry = e.oy + (e.y - e.oy) * k;
       }
     }
+    this.applyPrediction(now, dt);
+  }
+  applyPrediction(now, dt) {
+    const p = this.pred, me = this.me;
+    if (!p || !me) return;
+    const blocked = me.dead || (me.fx & (FX.STUN | FX.ROOT | FX.KNOCKUP | FX.DASH | FX.RECALL));
+    // se o anfitrião discordar muito (salto, empurrão, morte...), confiar no anfitrião
+    if (blocked || Math.hypot(me.x - p.x, me.y - p.y) > 320) { this.pred = null; return; }
+    if (!p.done) {
+      let step = ((this.meDetail && this.meDetail.st && this.meDetail.st.ms) || 340) * dt;
+      while (step > 0 && p.path.length) {
+        const w = p.path[0];
+        const dx = w.x - p.x, dy = w.y - p.y, d = Math.hypot(dx, dy);
+        if (d > 0.5) me.facing = Math.atan2(dy, dx);
+        if (d <= step) { p.x = w.x; p.y = w.y; step -= d; p.path.shift(); }
+        else { p.x += (dx / d) * step; p.y += (dy / d) * step; step = 0; }
+      }
+      if (!p.path.length) { p.done = true; p.doneAt = now; }
+      me.rx = p.x; me.ry = p.y;
+      return;
+    }
+    // chegou: esperar que o anfitrião também chegue e depois devolver o controlo suavemente
+    const sx = me.rx, sy = me.ry;
+    if (!p.blendAt && (Math.hypot(sx - p.x, sy - p.y) < 30 || now - p.doneAt > 900)) p.blendAt = now;
+    if (p.blendAt) {
+      const k = Math.min(1, (now - p.blendAt) / 200);
+      me.rx = p.x + (sx - p.x) * k; me.ry = p.y + (sy - p.y) * k;
+      if (k >= 1) this.pred = null;
+    } else { me.rx = p.x; me.ry = p.y; }
   }
   visibleEntities() { return this.list; }
 }

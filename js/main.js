@@ -124,8 +124,16 @@ class App {
       if (this.renderEvents.length > 200) this.renderEvents.splice(0, this.renderEvents.length - 200);
     } else for (const e of evs) this.renderEvents.push(e);
     if (s.kind === 'host') {
-      for (const e of evs) for (const team of [0, 1]) if (eventForTeam(g, e, team)) s.pendingEv[team].push(e);
-      if (s.tick % 3 === 0) this.sendSnapshots(s);
+      for (const e of evs) {
+        const ok = [eventForTeam(g, e, 0), eventForTeam(g, e, 1)];
+        for (const [pid, slot] of s.remote) {
+          const c = g.champBySlot(slot);
+          if (!c || !ok[c.team]) continue;
+          const q = s.queues.get(pid);
+          if (q) { q.push(e); if (q.length > 300) q.splice(0, q.length - 300); }
+        }
+      }
+      if (s.tick % 2 === 0) this.sendSnapshots(s);
       if (s.tick % 30 === 0) s.net.broadcast({ t: 'sb', sb: g.scoreboard() });
     }
   }
@@ -135,9 +143,17 @@ class App {
     for (const [pid, slot] of s.remote) {
       const c = g.champBySlot(slot);
       if (!c) continue;
-      s.net.send(pid, { t: 's', ts: +g.time.toFixed(3), e: snaps[c.team], me: g.champDetail(c), ev: s.pendingEv[c.team], w: g.winner });
+      // controlo de fluxo: se a ligação deste jogador está entupida, salta esta fotografia (a próxima leva tudo)
+      if (s.net.buffered(pid) > 48000 && g.winner < 0) { s.skipped = (s.skipped || 0) + 1; continue; }
+      const q = s.queues.get(pid) || [];
+      s.net.send(pid, { t: 's', ts: +g.time.toFixed(3), e: snaps[c.team], me: g.champDetail(c), ev: q, w: g.winner });
+      s.queues.set(pid, []);
     }
-    s.pendingEv = [[], []];
+  }
+
+  hostEvent(s, ev) {
+    this.renderEvents.push(ev);
+    if (s.kind === 'host') for (const q of s.queues.values()) q.push(ev);
   }
 
   // ------------------------------------------------------------ ciclo de desenho
@@ -160,6 +176,13 @@ class App {
       this.renderer.render(w, dt, s.kind === 'attract' ? null : this.input);
       if (s.kind !== 'attract') {
         this.hud.update(w, dt);
+        if (t - (this.netLabelAt || 0) > 500) {
+          this.netLabelAt = t;
+          const parts = [`${Math.round(this.fps)} FPS`];
+          if (s.kind === 'client') parts.push(`📶 ${s.ping ?? '…'} ms`);
+          if (s.kind === 'host') parts.push(`👑 anfitrião · ${s.remote.size} ligado${s.remote.size === 1 ? '' : 's'}`);
+          $('#ping').textContent = parts.join(' · ');
+        }
         if (w.winner >= 0 && !s.ended) this.endGame(w);
         if (s.kind === 'client' && performance.now() - (s.lastPingAt || 0) > 2000) { s.lastPingAt = performance.now(); s.net.send({ t: 'ping', c: performance.now() }); }
       }
@@ -233,6 +256,8 @@ class App {
     $('#setVoice').addEventListener('change', (e) => { this.audio.setVoice(e.target.checked); if (e.target.checked) this.audio.say('Bem-vindos às Lendas da Malta'); });
     $('#setLeft').checked = this.input.leftMove;
     $('#setLeft').addEventListener('change', (e) => { this.input.leftMove = e.target.checked; localStorage.setItem('ldm_leftmove', e.target.checked ? '1' : '0'); });
+    $('#setQuality').value = this.renderer.quality;
+    $('#setQuality').addEventListener('change', (e) => this.renderer.setQuality(e.target.value));
     $('#setCam').checked = this.input.camLock;
     $('#setCam').addEventListener('change', (e) => { this.input.camLock = e.target.checked; localStorage.setItem('ldm_camlock', e.target.checked ? '1' : '0'); });
     // tira de campeões no menu
@@ -328,7 +353,7 @@ class App {
   }
   lobbyEditable() { return this.lobby && this.lobby.kind !== 'client'; }
   broadcastLobby() {
-    if (this.lobby && this.lobby.kind === 'host') this.lobby.net.broadcast({ t: 'lobby', state: this.lobby.state });
+    if (this.lobby && this.lobby.kind === 'host') { this.lobby.state.v = (this.lobby.state.v || 0) + 1; this.lobby.net.broadcast({ t: 'lobby', state: this.lobby.state }); }
     this.renderLobby();
   }
   hostData(pid, d) {
@@ -337,11 +362,18 @@ class App {
     if (this.session && this.session.kind === 'host' && this.session.net && L === null) {
       const s = this.session;
       const slot = s.remote.get(pid);
-      if (d.t === 'in' && slot !== undefined) s.game.input(slot, d.a);
+      if (d.t === 'in' && slot !== undefined) {
+        const a = d.a || {};
+        if (a.type === 'move' || a.type === 'amove') {
+          const last = s.lastSeq.get(pid) || 0;
+          if (d.q && d.q < last) return; // ordem de movimento antiga que chegou atrasada
+          s.lastSeq.set(pid, d.q || last);
+        }
+        s.game.input(slot, a);
+      }
       else if (d.t === 'chat' && slot !== undefined) {
         const c = s.game.champBySlot(slot);
-        const ev = { t: 'chat', n: c.name, s: String(d.s).slice(0, 120), team: c.team };
-        this.renderEvents.push(ev); s.pendingEv[0].push(ev); s.pendingEv[1].push(ev);
+        this.hostEvent(s, { t: 'chat', n: c.name, s: String(d.s).slice(0, 120), team: c.team });
       } else if (d.t === 'ping') s.net.send(pid, { t: 'pong', c: d.c });
       else if (d.t === 'mping' && slot !== undefined) this.relayPing(s.game.champBySlot(slot).team, d.x, d.y, pid);
       return;
@@ -378,8 +410,8 @@ class App {
       s.remote.delete(pid);
       s.game.makeBot(slot, 1);
       const c = s.game.champBySlot(slot);
-      const ev = { t: 'chat', n: '', s: `${c.name} desligou-se. Um bot assumiu o controlo.`, team: -1 };
-      this.renderEvents.push(ev); s.pendingEv[0].push(ev); s.pendingEv[1].push(ev);
+      s.queues.delete(pid);
+      this.hostEvent(s, { t: 'chat', n: '', s: `${c.name} desligou-se. Um bot assumiu o controlo.`, team: -1 });
       return;
     }
     const L = this.lobby;
@@ -390,8 +422,8 @@ class App {
   clientData(d) {
     const L = this.lobby;
     switch (d.t) {
-      case 'welcome': if (L) { L.myPid = d.pid; } break;
-      case 'lobby': if (L) { L.state = d.state; this.lobbyMsg(''); this.renderLobby(); } break;
+      case 'welcome': if (L) { L.myPid = d.pid; if (L.state) this.renderLobby(); } break;
+      case 'lobby': if (L && (!L.state || (d.state.v || 0) >= (L.state.v || 0))) { L.state = d.state; this.lobbyMsg(''); this.renderLobby(); } break;
       case 'full': this.lobbyMsg('A sala está cheia.'); break;
       case 'closed': this.toast('O anfitrião fechou a sala.'); if (this.session && this.session.kind === 'client') this.leaveGame(); else this.leaveLobby(); break;
       case 'lchat': if (L) { L.chat.push({ n: d.n, s: d.s }); this.renderLobbyChat(); } break;
@@ -402,7 +434,7 @@ class App {
         if (this.renderEvents.length > 400) this.renderEvents.splice(0, this.renderEvents.length - 400);
       } break;
       case 'sb': if (this.session && this.session.kind === 'client') this.session.world.score = d.sb; break;
-      case 'pong': if (this.session) { this.session.ping = Math.round(performance.now() - d.c); $('#ping').textContent = `📶 ${this.session.ping} ms`; } break;
+      case 'pong': if (this.session) this.session.ping = Math.round(performance.now() - d.c); break;
       case 'mping': if (this.world) this.addPing(d.x, d.y); break;
       default: break;
     }
@@ -573,7 +605,8 @@ class App {
     const net = L.net;
     const kind = L.kind;
     this.lobby = null;
-    this.beginGame({ kind, game, world: new HostWorld(game, mine.slot), net, remote, pendingEv: [[], []], tick: 0, mySlot: mine.slot, myName: mine.name });
+    const queues = new Map([...remote.keys()].map((pid) => [pid, []]));
+    this.beginGame({ kind, game, world: new HostWorld(game, mine.slot), net, remote, queues, lastSeq: new Map(), tick: 0, mySlot: mine.slot, myName: mine.name });
   }
   startClientGame(d) {
     const L = this.lobby;
@@ -641,8 +674,13 @@ class App {
   sendAction(a) {
     const s = this.session;
     if (!s || s.kind === 'attract' || s.ended) return;
-    if (s.kind === 'client') s.net.send({ t: 'in', a });
-    else s.game.input(s.mySlot, a);
+    if (s.kind === 'client') {
+      s.seq = (s.seq || 0) + 1;
+      s.net.send({ t: 'in', a, q: s.seq });
+      // previsão local: o meu boneco começa a andar já, sem esperar pelo anfitrião
+      if (a.type === 'move') s.world.predictMove(a.x, a.y);
+      else if (a.type !== 'buy' && a.type !== 'sell' && a.type !== 'lvl' && a.type !== 'use') s.world.cancelPredict();
+    } else s.game.input(s.mySlot, a);
   }
   sendChat(text) {
     text = String(text || '').trim().slice(0, 120);
@@ -650,9 +688,7 @@ class App {
     if (!text || !s) return;
     if (s.kind === 'client') { s.net.send({ t: 'chat', s: text }); return; }
     const c = s.game.champBySlot(s.mySlot);
-    const ev = { t: 'chat', n: c.name, s: text, team: c.team };
-    this.renderEvents.push(ev);
-    if (s.kind === 'host') { s.pendingEv[0].push(ev); s.pendingEv[1].push(ev); }
+    this.hostEvent(s, { t: 'chat', n: c.name, s: text, team: c.team });
   }
   ping(p) {
     const s = this.session;

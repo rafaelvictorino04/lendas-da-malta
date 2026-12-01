@@ -41,7 +41,9 @@ export class Renderer {
     this.shakeX = 0; this.shakeY = 0;
     this.time = 0;
     this.hoverId = 0;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.quality = localStorage.getItem('ldm_quality') || 'auto';
+    this.dpr = this.targetScale();
+    this.perf = { frames: 0, t: 0, good: 0 };
     this.fog = document.createElement('canvas');
     this.fctx = this.fog.getContext('2d');
     this.quality = 1;
@@ -50,6 +52,32 @@ export class Renderer {
     window.addEventListener('resize', () => this.resize());
   }
 
+  maxScale() { return Math.min(window.devicePixelRatio || 1, 1.5); }
+  targetScale() {
+    const dpr = window.devicePixelRatio || 1;
+    if (this.quality === 'alta') return Math.min(dpr, 2);
+    if (this.quality === 'media') return Math.min(dpr, 1);
+    if (this.quality === 'baixa') return 0.7;
+    return this.maxScale();
+  }
+  setQuality(q) {
+    this.quality = q;
+    localStorage.setItem('ldm_quality', q);
+    this.dpr = this.targetScale();
+    this.resize();
+  }
+  // resolução adaptativa: baixa a resolução interna se o PC não aguentar ~60 FPS
+  adapt(dt) {
+    const P = this.perf;
+    P.frames++; P.t += dt;
+    if (P.t < 2) return;
+    const fps = P.frames / P.t;
+    P.frames = 0; P.t = 0;
+    if (this.quality !== 'auto' || document.hidden) return;
+    if (fps < 45 && this.dpr > 0.6) { this.dpr = Math.max(0.6, +(this.dpr - 0.2).toFixed(2)); P.good = 0; this.resize(); }
+    else if (fps > 57) { if (++P.good >= 4 && this.dpr < this.maxScale()) { this.dpr = Math.min(this.maxScale(), +(this.dpr + 0.1).toFixed(2)); P.good = 0; this.resize(); } }
+    else P.good = 0;
+  }
   resize() {
     this.w = window.innerWidth; this.h = window.innerHeight;
     this.canvas.width = Math.round(this.w * this.dpr);
@@ -250,6 +278,7 @@ export class Renderer {
   // ------------------------------------------------------------ ciclo de desenho
   render(world, dt, ui) {
     this.time += dt;
+    this.adapt(dt);
     const ctx = this.ctx, dpr = this.dpr, z = this.cam.zoom;
     // tremor
     if (this.shakeMag > 0.3) {

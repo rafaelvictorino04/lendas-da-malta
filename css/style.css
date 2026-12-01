@@ -299,3 +299,4 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 7px; margin: 0 2px; b
 }
 @media (max-width: 1250px) { #stats { display: none; } }
 #errbox { position: fixed; left: 10px; top: 10px; z-index: 999; max-width: 60vw; background: rgba(120,20,20,.92); color: #fff; font: 12px/1.4 monospace; padding: 8px 10px; border-radius: 8px; pointer-events: none; }
+.setrow select { flex: 1; background: #0d141c; color: var(--text); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 6px 8px; }

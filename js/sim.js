@@ -593,9 +593,9 @@ export class Game {
     const t = this.add({
       kind: 'turret', team: c.team, ownerId: c.id, x: p.x, y: p.y, r: 26, hp: o.hp, maxHp: o.hp, until: this.time + o.dur,
       dmgFlat: o.dmg, stats: { ad: o.dmg, as: o.as, armor: 25, mr: 25, range: o.range, projSpeed: 1400, ms: 0 },
-      attackId: 0, nextAttackAt: 0, windup: null, retargetAt: 0, projStyle: 'bolt',
+      attackId: 0, nextAttackAt: 0, windup: null, retargetAt: 0, projStyle: 'ice',
     });
-    this.fx('ring', t.x, t.y, { color: '#4cc9f0', r: 90 });
+    this.fx('ring', t.x, t.y, { color: '#cbd5e1', r: 90 });
     return t;
   }
   dash(c, tx, ty, o) {

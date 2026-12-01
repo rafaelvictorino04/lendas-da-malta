@@ -7,7 +7,7 @@ import {
 } from './config.js';
 import { CHAMP_BY_ID } from './champions.js';
 import { FX } from './sim.js';
-import { drawHeroModel, heroScale } from './heroes.js';
+import { drawHeroModel, heroScale, drawBall } from './heroes.js';
 
 const TAU = Math.PI * 2;
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
@@ -843,13 +843,21 @@ export class Renderer {
   }
   drawTurret(ctx, e) {
     const x = e.rx, y = e.ry, t = this.time;
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y + 16, 30, 13, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#495057'; ctx.beginPath(); ctx.arc(x, y, 24, 0, TAU); ctx.fill();
-    ctx.strokeStyle = this.teamColorFor(e); ctx.lineWidth = 4; ctx.stroke();
-    ctx.save(); ctx.translate(x, y); ctx.rotate(t * 2);
-    ctx.fillStyle = '#4cc9f0'; ctx.fillRect(0, -5, 32, 10);
-    ctx.restore();
-    ctx.fillStyle = '#90e0ef'; ctx.beginPath(); ctx.arc(x, y, 9, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y + 14, 30, 12, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = this.teamColorFor(e); ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(x, y + 12, 30, 12, 0, 0, TAU); ctx.stroke();
+    const g = ctx.createLinearGradient(x - 18, y - 70, x + 18, y + 10);
+    g.addColorStop(0, '#b6bcc3'); g.addColorStop(1, '#5b6066');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(x - 18, y + 10); ctx.lineTo(x - 14, y - 62); ctx.lineTo(x + 14, y - 62); ctx.lineTo(x + 18, y + 10); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - 9, y - 40); ctx.lineTo(x - 3, y - 36); ctx.moveTo(x + 9, y - 40); ctx.lineTo(x + 3, y - 36); ctx.moveTo(x - 7, y - 22); ctx.lineTo(x + 7, y - 22); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(x, y - 62, 15, 4, 0, 0, TAU); ctx.fill();
+    const cy = y - 80 + Math.sin(t * 3) * 4;
+    const cg = ctx.createRadialGradient(x, cy, 2, x, cy, 26);
+    cg.addColorStop(0, 'rgba(186,230,253,0.9)'); cg.addColorStop(1, 'rgba(125,211,252,0)');
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(x, cy, 26, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.moveTo(x, cy - 14); ctx.lineTo(x + 7, cy); ctx.lineTo(x, cy + 12); ctx.lineTo(x - 7, cy); ctx.closePath(); ctx.fill();
+    e.r = 26;
   }
   teamColorFor(e) { return e.team === this.myTeam ? '#4aa3ff' : '#ff5a5a'; }
   // cores relativas: a tua equipa é sempre azul, a outra vermelha
@@ -863,10 +871,25 @@ export class Renderer {
     const col = e.color || '#ffffff';
     const R = e.radius;
     if (e.style === 'mine') {
-      ctx.fillStyle = '#343a40'; ctx.beginPath(); ctx.arc(e.x, e.y, 16, 0, TAU); ctx.fill();
-      ctx.fillStyle = Math.sin(this.time * 8) > 0 ? '#4cc9f0' : '#023e8a';
-      ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(76,201,240,0.25)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(e.x, e.y, 130, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#f1f5f9'; ctx.beginPath(); ctx.ellipse(e.x, e.y, 24, 12, 0, Math.PI, TAU); ctx.fill();
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(e.x - 24, e.y - 1, 48, 4);
+      ctx.fillStyle = Math.sin(this.time * 6) > 0 ? '#7dd3fc' : '#e0f2fe';
+      ctx.beginPath(); ctx.moveTo(e.x, e.y - 20); ctx.lineTo(e.x + 4, e.y - 10); ctx.lineTo(e.x - 4, e.y - 10); ctx.fill();
+      ctx.strokeStyle = 'rgba(186,230,253,0.3)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(e.x, e.y, 130, 0, TAU); ctx.stroke();
+      return;
+    }
+    if (e.style === 'firestorm') {
+      ctx.save(); ctx.translate(e.x, e.y);
+      for (let i = 0; i < 2; i++) {
+        ctx.rotate(this.time * 4 + i);
+        ctx.strokeStyle = `rgba(255,140,26,${0.35 - i * 0.12})`; ctx.lineWidth = 14 - i * 4;
+        ctx.beginPath(); ctx.arc(0, 0, R * (0.65 + i * 0.2), 0, Math.PI * 1.2); ctx.stroke();
+      }
+      ctx.restore();
+      for (let i = 0; i < 3; i++) {
+        const a = this.time * 5 + (i / 3) * TAU;
+        drawBall(ctx, e.x + Math.cos(a) * R * 0.75, e.y + Math.sin(a) * R * 0.75 * 0.8, 12, this.time * 3, true);
+      }
       return;
     }
     if (e.style === 'storm') {
@@ -909,6 +932,23 @@ export class Renderer {
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mx, my, 50, 0, TAU); ctx.fill();
         ctx.strokeStyle = 'rgba(255,140,0,0.35)'; ctx.lineWidth = 20; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx + 120, my - 300); ctx.stroke();
       }
+    } else if ((e.style === 'rock' || e.style === 'mountain') && e.fromX !== undefined) {
+      const fx = e.fromX, fy = e.fromY;
+      const big = e.style === 'mountain';
+      const px = fx + (e.x - fx) * prog, py = fy + (e.y - fy) * prog;
+      const arc = Math.sin(prog * Math.PI) * (big ? 900 : 260);
+      const rr = big ? 60 : 17;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(px, py, rr * (0.6 + prog * 0.6), rr * 0.4 * (0.6 + prog * 0.6), 0, 0, TAU); ctx.fill();
+      ctx.save(); ctx.translate(px, py - arc); ctx.rotate(this.time * (big ? 2 : 8));
+      const g = ctx.createLinearGradient(-rr, -rr, rr, rr);
+      g.addColorStop(0, '#b6bcc3'); g.addColorStop(1, '#5b6066');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU, k = 0.8 + ((i * 37) % 5) / 12; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr * k, Math.sin(a) * rr * k); }
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(-rr * 0.1, -rr * 0.55, rr * 0.55, rr * 0.22, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+      if (big && Math.random() < 0.5) this.addP({ x: px + (Math.random() - 0.5) * 80, y: py - arc + 40, vx: 0, vy: 40, life: 0.6, max: 0.6, size: 4, color: '#ffffff', add: false, drag: 0.5 });
     } else if ((e.style === 'grenade' || e.style === 'missile') && e.fromX !== undefined) {
       const fx = e.fromX, fy = e.fromY;
       const px = fx + (e.x - fx) * prog, py = fy + (e.y - fy) * prog;
@@ -949,6 +989,86 @@ export class Renderer {
     };
     switch (p.style) {
       case 'arcane': trail(22, col); glowBall(16, col); break;
+      case 'sugar':
+        trail(9, '#ffd6f2');
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t * 9);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-6, -6, 12, 12); ctx.strokeStyle = '#f9a8d4'; ctx.lineWidth = 1.5; ctx.strokeRect(-6, -6, 12, 12);
+        ctx.restore();
+        break;
+      case 'sugarbeam':
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255,170,220,0.45)'; ctx.lineWidth = 30;
+        ctx.beginPath(); ctx.moveTo(x - Math.cos(ang) * 110, y - Math.sin(ang) * 110); ctx.lineTo(x, y); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9; ctx.stroke();
+        if (Math.random() < 0.7) this.addP({ x: x - Math.cos(ang) * Math.random() * 100, y: y - Math.sin(ang) * Math.random() * 100, vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, life: 0.35, max: 0.35, size: 4, color: '#ffffff', add: true, drag: 2 });
+        break;
+      case 'candy': {
+        trail(46, '#ff4d8d');
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t * 7);
+        ctx.fillStyle = '#ff85b3';
+        for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sgn * 26, 0); ctx.lineTo(sgn * 46, -18); ctx.lineTo(sgn * 46, 18); ctx.closePath(); ctx.fill(); }
+        ctx.fillStyle = '#ff4d8d'; ctx.beginPath(); ctx.arc(0, 0, 30, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
+        ctx.beginPath(); for (let a2 = 0; a2 < 12; a2 += 0.3) ctx.lineTo(Math.cos(a2) * a2 * 2.3, Math.sin(a2) * a2 * 2.3); ctx.stroke();
+        ctx.restore();
+        break;
+      }
+      case 'vinyl': {
+        trail(16, '#ff2bd6');
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t * 14);
+        ctx.fillStyle = '#111114'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1;
+        for (const rr of [9, 13, 17]) { ctx.beginPath(); ctx.arc(0, 0, rr, 0, TAU); ctx.stroke(); }
+        ctx.fillStyle = '#ff2bd6'; ctx.beginPath(); ctx.arc(0, 0, 6, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 1.5, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(4, -2, 12, 2);
+        ctx.restore();
+        break;
+      }
+      case 'chi': trail(14, '#ffd166'); glowBall(9, '#ffb703', '#fff8dc'); break;
+      case 'chiwave': {
+        trail(34, '#ffd166'); glowBall(20, '#ffb703', '#fffbe6');
+        ctx.strokeStyle = 'rgba(255,230,150,0.8)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(x, y, 26, ang - 1, ang + 1); ctx.stroke();
+        break;
+      }
+      case 'football':
+        trail(30, '#4ade80');
+        drawBall(ctx, x, y, (p.r || 55) * 0.42, t * 2, false);
+        break;
+      case 'fireball': {
+        const big = (p.r || 8) > 15;
+        trail(big ? 40 : 14, '#ff8c1a');
+        drawBall(ctx, x, y, big ? 22 : 9, t * 2, true);
+        if (Math.random() < 0.7) this.addP({ x, y, vx: (Math.random() - 0.5) * 70, vy: (Math.random() - 0.5) * 70, life: 0.4, max: 0.4, size: big ? 12 : 6, color: 'rgba(255,120,20,0.7)', add: true, drag: 1 });
+        break;
+      }
+      case 'skull': {
+        trail(30, '#34d399');
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang + Math.sin(t * 10) * 0.1);
+        const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
+        g.addColorStop(0, 'rgba(52,211,153,0.6)'); g.addColorStop(1, 'rgba(52,211,153,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 34, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#e8e0c8'; ctx.beginPath(); ctx.arc(0, -2, 16, 0, TAU); ctx.fill(); ctx.fillRect(-8, 8, 16, 9);
+        ctx.fillStyle = '#1b1525'; ctx.beginPath(); ctx.arc(-6, -2, 4.5, 0, TAU); ctx.arc(6, -2, 4.5, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(-6, -2, 1.8, 0, TAU); ctx.arc(6, -2, 1.8, 0, TAU); ctx.fill();
+        ctx.restore();
+        break;
+      }
+      case 'soul': trail(14, '#34d399'); glowBall(8, '#34d399', '#d1fae5'); break;
+      case 'rock':
+        ctx.save(); ctx.translate(x, y); ctx.rotate(t * 10);
+        ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.moveTo(-9, -5); ctx.lineTo(-2, -10); ctx.lineTo(8, -6); ctx.lineTo(10, 4); ctx.lineTo(1, 10); ctx.lineTo(-8, 6); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(-1, -7, 5, 2, 0, 0, TAU); ctx.fill();
+        ctx.restore();
+        break;
+      case 'ice':
+        trail(10, '#bae6fd');
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(0, -5); ctx.lineTo(-10, 0); ctx.lineTo(0, 5); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.restore();
+        break;
       case 'runesword': {
         const big = (p.r || 8) > 15;
         trail(big ? 26 : 12, col);

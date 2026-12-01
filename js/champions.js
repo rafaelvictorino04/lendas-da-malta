@@ -23,8 +23,10 @@ export const CHAMPIONS = [
     lore: 'Empunha duas lâminas rúnicas carregadas de relâmpago. Ninguém sabe onde as arranjou, e ele também não conta.',
     art: { portrait: 'assets/rafaelv/portrait.jpg', splash: 'assets/rafaelv/splash.jpg' },
     rig: {
-      face: 'assets/rafaelv/face.png', robe: '#26324a', hood: '#1c2433', pants: '#1a2230', boots: '#3a2a1f', belt: '#4a3222',
-      steel: '#9aa7b3', trim: '#c9a227', glove: '#4a3426', blade: '#5ec8ff', emblem: '#7bf15a', skin: '#e0b48f',
+      head: 'face', face: 'assets/rafaelv/face.png', hood: '#1c2433', skin: '#e0b48f',
+      top: '#26324a', skirt: 'robe', skirtColor: '#26324a', sleeve: '#26324a', forearm: '#9aa7b3', glove: '#4a3426',
+      pants: '#1a2230', boots: '#3a2a1f', belt: '#4a3222', steel: '#9aa7b3', trim: '#c9a227', pauldron: 'steel', rune: '#5ec8ff',
+      chest: 'gem', emblem: '#7bf15a', front: 'blade', back: 'blade', weaponColor: '#5ec8ff', glowColor: '#5ec8ff', sparks: '#5ec8ff',
     },
     passive: {
       name: 'Sobrecarga', icon: '🔋', desc: 'Lançar W, E ou R reduz a recarga da Lâmina Rúnica (Q) em 1,5s.',
@@ -98,6 +100,12 @@ export const CHAMPIONS = [
     id: 'ivan', name: 'Ivan', title: 'O Bárbaro', role: 'Lutador', color: '#f97316', initials: 'IV', emoji: '🪓',
     lanes: ['top', 'jg', 'mid', 'sup', 'bot'], weapon: 'axe',
     stats: stats('fighter'),
+    rig: {
+      head: 'human', skin: '#d9a07a', hair: '#5a3a22', hairStyle: 'bald', beard: '#7a4a24',
+      top: '#d9a07a', chest: 'fur', fur: '#8d6e63', pauldron: 'fur', sleeve: '#d9a07a', forearm: '#6d4c41', glove: '#5d4037',
+      skirt: 'kilt', pants: '#4a3426', boots: '#3e2723', belt: '#5a3a22', buckle: '#adb5bd',
+      front: 'axe', back: 'none', weaponColor: '#ced4da', glowColor: '#f97316', bulk: 1.22,
+    },
     lore: 'Nunca perdeu uma discussão. Também nunca a ganhou: só bate até acabar.',
     passive: { name: 'Sede de Sangue', icon: '🩸', desc: 'Ganha 8% de Roubo de Vida.', stats: { lifesteal: 0.08 } },
     build: ['botas_blindadas', 'martelo', 'sedenta', 'egide', 'veu', 'gume'],
@@ -165,6 +173,12 @@ export const CHAMPIONS = [
     id: 'pedro', name: 'Pedro', title: 'O Pistoleiro', role: 'Atirador', color: '#facc15', initials: 'PE', emoji: '🔫',
     lanes: ['bot', 'mid', 'top', 'jg', 'sup'], projStyle: 'bullet', weapon: 'gun',
     stats: stats('marksman'),
+    rig: {
+      head: 'human', skin: '#e8b98f', hair: '#3b2a1e', hairStyle: 'short', hat: 'cowboy', hatColor: '#7f5539',
+      top: '#6b4f3a', top2: '#facc15', chest: 'scarf', skirt: 'coat', skirtColor: '#6b4f3a', sleeve: '#6b4f3a', forearm: '#6b4f3a', glove: '#3e2723',
+      pants: '#2f3e46', boots: '#3e2723', belt: '#3e2723', buckle: '#facc15', pauldron: 'none',
+      front: 'pistol', back: 'pistol', weaponColor: '#facc15', glowColor: '#ffd166',
+    },
     lore: 'Acerta numa moeda a 500 metros. Em moedas dele, nunca: estão sempre no bolso.',
     passive: {
       name: 'Mira Certa', icon: '🎯', desc: 'Cada 4.º ataque básico causa 60% de dano adicional.',
@@ -221,6 +235,11 @@ export const CHAMPIONS = [
     id: 'grifo', name: 'Grifo', title: 'O Predador', role: 'Assassino', color: '#2a9d8f', initials: 'GR', emoji: '🦅',
     lanes: ['jg', 'mid', 'top', 'bot', 'sup'], weapon: 'claws',
     stats: stats('assassin'),
+    rig: {
+      head: 'eagle', hair: '#d6ebe6', top: '#1f6f66', top2: '#2a9d8f', chest: 'feather', cape: '#2a9d8f', capeEdge: 'feathers', skirt: 'feathers',
+      sleeve: '#1f6f66', forearm: '#264653', glove: '#f4c430', pants: '#264653', boots: '#f4c430', pauldron: 'cloth',
+      front: 'claw', back: 'claw', weaponColor: '#e9ecef', glowColor: '#2ec4b6',
+    },
     lore: 'Meio homem, meio águia, todo ele vontade de roubar o teu abate.',
     passive: {
       name: 'Instinto', icon: '👁️', desc: 'Causa 15% de dano adicional a campeões com menos de 40% de Vida.',
@@ -287,6 +306,11 @@ export const CHAMPIONS = [
     id: 'pinho', name: 'Pinho', title: 'O Pinheiro', role: 'Tanque', color: '#2f9e44', initials: 'PI', emoji: '🌲',
     lanes: ['top', 'sup', 'jg', 'mid', 'bot'], weapon: 'branch',
     stats: stats('tank'),
+    rig: {
+      head: 'tree', top: '#7a5230', chest: 'bark', sleeve: '#6d4c41', forearm: '#7a5230', glove: '#5d4037', armLeaves: true,
+      pants: '#6d4c41', boots: '#5d4037', roots: true, pauldron: 'leaf', skirt: 'none',
+      front: 'branch', back: 'none', weaponColor: '#6d4c41', glowColor: '#6a994e', bulk: 1.3, scale: 1.08,
+    },
     lore: 'Plantado no topo da rota desde 2009. Não se mexe, não recua, não larga a pinha.',
     passive: { name: 'Raízes Fundas', icon: '🌳', desc: 'Ganha 10% de Vida máxima adicional.', hpPct: 0.1 },
     build: ['botas_blindadas', 'egide', 'veu', 'inverno', 'espinhos', 'martelo'],
@@ -341,6 +365,12 @@ export const CHAMPIONS = [
     id: 'pepe', name: 'Pepe', title: 'O Curandeiro', role: 'Suporte', color: '#ff6fb5', initials: 'PP', emoji: '💗',
     lanes: ['sup', 'mid', 'bot', 'top', 'jg'], projStyle: 'holy', weapon: 'staff',
     stats: stats('support'),
+    rig: {
+      head: 'human', skin: '#f1c6a8', hair: '#6b4226', hairStyle: 'curly', blush: true,
+      top: '#f8f9fa', top2: '#ffc2e2', chest: 'heart', emblem: '#ff6fb5', trim: '#ff6fb5', skirt: 'longrobe', skirtColor: '#f1f3f5', skirtTrim: '#ff6fb5',
+      sleeve: '#f8f9fa', forearm: '#f8f9fa', glove: '#f1c6a8', pants: '#ced4da', boots: '#8d6e63', belt: '#ff6fb5', buckle: '#ffd166', pauldron: 'puff',
+      front: 'staff', staffTop: 'heart', back: 'none', handSpark: '#ff99c8', weaponColor: '#ff6fb5', glowColor: '#ff99c8',
+    },
     lore: 'Cura tudo menos ressacas. Essas, diz ele, “fazem parte do processo”.',
     passive: { name: 'Bom Coração', icon: '💞', desc: 'As curas e escudos do Pepe são 10% mais fortes.', stats: { healPower: 0.1 } },
     build: ['botas_pressa', 'aurora', 'fonte', 'veu', 'egide', 'orbe'],
@@ -394,6 +424,12 @@ export const CHAMPIONS = [
     id: 'jorge', name: 'Jorge', title: 'O Engenheiro', role: 'Artilheiro', color: '#4cc9f0', initials: 'JO', emoji: '🔧',
     lanes: ['mid', 'bot', 'top', 'sup', 'jg'], projStyle: 'bolt', weapon: 'wrench',
     stats: stats('mage', { range: 550, ad: 55 }),
+    rig: {
+      head: 'human', skin: '#d9a07a', hair: '#2b2b2b', hairStyle: 'short', hat: 'hardhat', hatColor: '#ffbe0b', goggles: '#4cc9f0',
+      top: '#4a6fa5', top2: '#1d4e89', chest: 'straps', skirt: 'none', sleeve: '#4a6fa5', forearm: '#4a6fa5', glove: '#ffbe0b',
+      pants: '#1d4e89', boots: '#3e2723', belt: '#3e2723', buckle: '#adb5bd', pauldron: 'none',
+      front: 'wrench', back: 'none', weaponColor: '#adb5bd', glowColor: '#4cc9f0', sparks: '#4cc9f0',
+    },
     lore: 'Constrói torretas com fita-cola e esperança. Funcionam. Ninguém sabe porquê.',
     passive: {
       name: 'Ferramentas', icon: '🧰', desc: 'Os ataques básicos causam 10 (+15% PH) de dano mágico adicional.',
@@ -462,6 +498,12 @@ export const CHAMPIONS = [
     id: 'rueda', name: 'Rueda', title: 'A Roda Imparável', role: 'Tanque', color: '#a0522d', initials: 'RU', emoji: '🛞',
     lanes: ['top', 'sup', 'jg', 'mid', 'bot'], weapon: 'shield',
     stats: stats('tank', { ms: 345 }),
+    rig: {
+      head: 'human', skin: '#c68b62', hair: '#3b2a1e', hairStyle: 'short', beard: '#3b2a1e', hat: 'helmet', plume: '#a0522d',
+      steel: '#8d99a6', trim: '#c9a227', top: '#5d4037', chest: 'plate', skirt: 'plates', cape: '#a0522d',
+      sleeve: '#5d4037', forearm: '#8d99a6', glove: '#3e2723', pants: '#4e342e', boots: '#3e2723', belt: '#3e2723', pauldron: 'steel',
+      front: 'shield', back: 'none', weaponColor: '#adb5bd', glowColor: '#d4a373', bulk: 1.25, spin: 0.5,
+    },
     lore: 'Começou a rolar em 2015 e ainda ninguém o conseguiu parar.',
     passive: { name: 'Embalo', icon: '🛞', desc: 'Ganha 15 de Velocidade de Movimento adicional.', stats: { ms: 15 } },
     build: ['botas_blindadas', 'egide', 'inverno', 'veu', 'martelo', 'espinhos'],
@@ -521,6 +563,12 @@ export const CHAMPIONS = [
     id: 'fufa', name: 'Fufa', title: 'A Tempestade', role: 'Assassina', color: '#e9ecef', initials: 'FU', emoji: '🌪️',
     lanes: ['jg', 'mid', 'top', 'bot', 'sup'], projStyle: 'wind', weapon: 'fan',
     stats: stats('assassin', { range: 425, projSpeed: 1600, mana: 380, ad: 58 }),
+    rig: {
+      head: 'human', skin: '#f3d2b8', hair: '#e9ecef', hairStyle: 'ponytail', eyes: '#4a6fa5',
+      top: '#e9ecef', top2: '#adb5bd', chest: 'sash', cape: '#f8f9fa', skirt: 'flow', skirtColor: '#f8f9fa',
+      sleeve: '#dee2e6', forearm: '#dee2e6', glove: '#f3d2b8', pants: '#ced4da', boots: '#868e96', pauldron: 'none',
+      front: 'fan', back: 'fan', weaponColor: '#7fd8ff', glowColor: '#e9ecef', sparks: '#ffffff', bulk: 0.92,
+    },
     lore: 'Onde passa, voam papéis, chapéus e reputações.',
     passive: {
       name: 'Ventania', icon: '🍃', desc: 'Ganha 5% de Velocidade de Movimento. Ao lançar uma habilidade, ganha mais 20% durante 1,5s.', stats: { msPct: 0.05 },
@@ -580,6 +628,12 @@ export const CHAMPIONS = [
     id: 'gabi', name: 'Gabi', title: 'A Estrela', role: 'Suporte', color: '#b5179e', initials: 'GA', emoji: '⭐',
     lanes: ['sup', 'mid', 'bot', 'top', 'jg'], projStyle: 'star', weapon: 'wand',
     stats: stats('support', { ad: 52 }),
+    rig: {
+      head: 'human', skin: '#f1c6a8', hair: '#2b1a12', hairStyle: 'long', hairClip: '#ffe066', blush: true,
+      top: '#b5179e', top2: '#f72585', chest: 'star', emblem: '#ffe066', trim: '#f0abfc', skirt: 'dress', skirtColor: '#b5179e', skirtTrim: '#f0abfc',
+      sleeve: '#b5179e', forearm: '#f1c6a8', glove: '#f1c6a8', pants: '#f1c6a8', boots: '#7209b7', pauldron: 'puff',
+      front: 'wand', back: 'none', handSpark: '#ffe066', weaponColor: '#f72585', glowColor: '#f72585', sparks: '#ffe066', bulk: 0.9,
+    },
     lore: 'Brilha tanto que os inimigos ficam atordoados. Literalmente.',
     passive: {
       name: 'Brilho Estelar', icon: '💫', desc: 'Ao lançar uma habilidade, a Gabi recupera 2% da Vida máxima.',

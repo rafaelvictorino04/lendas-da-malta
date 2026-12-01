@@ -7,6 +7,7 @@ import {
 } from './config.js';
 import { CHAMP_BY_ID } from './champions.js';
 import { FX } from './sim.js';
+import { drawHeroModel, heroScale } from './heroes.js';
 
 const TAU = Math.PI * 2;
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
@@ -510,7 +511,7 @@ export class Renderer {
     let gh = this.ghosts.get(e.id);
     if (fx & FX.DASH) {
       if (!gh) { gh = []; this.ghosts.set(e.id, gh); }
-      gh.push({ x, y, life: 0.25 });
+      if (!gh.length || gh[gh.length - 1].life < 0.2) gh.push({ x, y, life: 0.25 });
     }
     if (gh) {
       for (const g of gh) {
@@ -555,7 +556,7 @@ export class Renderer {
     let top = yy - r;
     if (def.rig) {
       this.drawHero(ctx, e, def, x, yy + 20, false);
-      top = yy + 20 - 150;
+      top = yy + 20 - 128 * heroScale(def);
       if (fx & FX.SHIELD) {
         ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.strokeStyle = 'rgba(255,245,200,0.7)'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.ellipse(x, yy - 45, 55, 84, 0, 0, TAU); ctx.fill(); ctx.stroke();
@@ -622,156 +623,27 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(hx - dx * 10, hy - dy * 10, 2.4, 0, TAU); ctx.fill();
     }
   }
-  drawHero(ctx, e, def, x, fy, ghost) {
-    const R = def.rig, t = this.time, DEG = Math.PI / 180;
-    const a = this.animOf(e.id);
-    if (!ghost) {
-      if (a.px === null) { a.px = x; a.py = fy; }
-      const d = Math.hypot(x - a.px, fy - a.py);
-      a.px = x; a.py = fy;
-      const dt = Math.max(1 / 240, this.lastDt);
-      a.speed += (Math.min(d / dt, 900) - a.speed) * Math.min(1, dt * 12);
-      a.phase += Math.min(d, 60) * 0.075;
-      const w = !!e.windup;
-      if (w && !a.lastW) { a.atkT = t; a.slashed = false; }
-      a.lastW = w;
-    }
-    const fx = e.fx || 0;
-    const moving = a.speed > 40 && !(fx & (FX.STUN | FX.ROOT | FX.KNOCKUP));
-    const flip = Math.cos(e.facing || 0) < 0;
-    const ph = a.phase, sw = moving ? Math.sin(ph) : 0;
-    const bob = moving ? -Math.abs(Math.sin(ph)) * 3.2 : Math.sin(t * 2.2 + e.id) * 1.2;
-    const lean = fx & FX.DASH ? 0.3 : moving ? 0.07 : 0;
-    const lerp = (u, v, k) => u + (v - u) * k;
-    // poses dos braços (graus a partir da vertical para baixo; positivo = para a frente)
-    let f1 = 32, f2 = 78, fs = 112, b1 = -28, b2 = 2, bs = -158;
-    if (moving) { f1 -= sw * 24; f2 -= sw * 18; b1 += sw * 24; b2 += sw * 14; }
-    const ap = (t - a.atkT) / 0.32;
-    if (ap >= 0 && ap < 1) {
-      if (ap < 0.4) { const k = ap / 0.4; f1 = lerp(f1, 160, k); f2 = lerp(f2, 175, k); fs = lerp(fs, 215, k); }
-      else { const k = 1 - Math.pow(1 - (ap - 0.4) / 0.6, 3); f1 = lerp(160, 70, k); f2 = lerp(175, 80, k); fs = lerp(215, 45, k); }
-    }
-    const cp = (t - a.castT) / 0.5;
-    let glow = 0.55 + 0.35 * Math.sin(t * 4 + e.id);
-    if (cp >= 0 && cp < 1) {
-      const k = Math.sin(Math.min(1, cp * 1.6) * Math.PI * 0.5) * (cp < 0.7 ? 1 : (1 - cp) / 0.3);
-      f1 = lerp(f1, 168, k); f2 = lerp(f2, 178, k); fs = lerp(fs, 182, k);
-      b1 = lerp(b1, -168, k); b2 = lerp(b2, -178, k); bs = lerp(bs, -182, k);
-      glow += k * 1.2;
-    }
-    ctx.save();
-    if (ghost) ctx.globalAlpha *= 0.55;
-    ctx.translate(x, fy);
-    ctx.scale(flip ? -1.18 : 1.18, 1.18);
-    ctx.rotate(lean);
-    ctx.translate(0, bob);
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // aura ao lançar
-    if (glow > 1.1 && !ghost) {
-      const g = ctx.createRadialGradient(0, -60, 10, 0, -60, 90);
-      g.addColorStop(0, rgba(R.blade, 0.35 * (glow - 1))); g.addColorStop(1, rgba(R.blade, 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -60, 90, 0, TAU); ctx.fill();
-    }
-    const tips = [];
-    const arm = (sx, sy, d1, d2, ds, front) => {
-      const r1 = d1 * DEG, r2 = d2 * DEG, rs = ds * DEG;
-      const ex = sx + Math.sin(r1) * 17, ey = sy + Math.cos(r1) * 17;
-      const hx = ex + Math.sin(r2) * 16, hy = ey + Math.cos(r2) * 16;
-      this.drawBlade(ctx, hx, hy, rs, 62, 10, glow, R.blade);
-      tips.push([hx + Math.sin(rs) * 50, hy + Math.cos(rs) * 50]);
-      ctx.strokeStyle = front ? R.robe : shade(R.robe, -0.3); ctx.lineWidth = 12;
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
-      ctx.strokeStyle = front ? R.steel : shade(R.steel, -0.35); ctx.lineWidth = 10;
-      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke();
-      ctx.strokeStyle = R.trim; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(lerp(ex, hx, 0.45) - 3, lerp(ey, hy, 0.45)); ctx.lineTo(lerp(ex, hx, 0.45) + 3, lerp(ey, hy, 0.45)); ctx.stroke();
-      ctx.fillStyle = front ? R.glove : shade(R.glove, -0.3);
-      ctx.beginPath(); ctx.arc(hx, hy, 5.5, 0, TAU); ctx.fill();
-    };
-    const leg = (hx, ang, front) => {
-      const L = 21;
-      const kx = hx + Math.sin(ang) * L, ky = -40 + Math.cos(ang) * L;
-      const bend = moving ? Math.max(0, Math.sin(ph + (front ? Math.PI : 0))) * 0.7 : 0.06;
-      const a2 = ang - bend;
-      const fx2 = kx + Math.sin(a2) * L, fy2 = ky + Math.cos(a2) * L;
-      ctx.strokeStyle = front ? R.pants : shade(R.pants, -0.3); ctx.lineWidth = 12;
-      ctx.beginPath(); ctx.moveTo(hx, -40); ctx.lineTo(kx, ky); ctx.lineTo(fx2, fy2); ctx.stroke();
-      ctx.fillStyle = front ? R.boots : shade(R.boots, -0.35);
-      ctx.beginPath(); ctx.ellipse(fx2 + 3.5, fy2 - 1.5, 8.5, 5.2, 0, 0, TAU); ctx.fill();
-    };
-    const pauldron = (px, py, front) => {
-      const g = ctx.createLinearGradient(px - 12, py - 10, px + 12, py + 10);
-      g.addColorStop(0, shade(R.steel, front ? 0.35 : 0)); g.addColorStop(1, shade(R.steel, front ? -0.25 : -0.5));
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.ellipse(px, py, 15, 11.5, -0.25, 0, TAU); ctx.fill();
-      ctx.strokeStyle = R.trim; ctx.lineWidth = 2.6; ctx.stroke();
-      ctx.fillStyle = R.blade; ctx.beginPath(); ctx.arc(px + 1, py - 1, 2.6, 0, TAU); ctx.fill();
-    };
-    // atrás
-    arm(-12, -74, b1, b2, bs, false);
-    pauldron(-12, -76, false);
-    leg(-4, -sw * 0.5, false);
-    leg(4, sw * 0.5, true);
-    // manto (com bainha rasgada a abanar)
-    const sway = moving ? Math.sin(ph) * 3 : Math.sin(t * 1.6 + e.id) * 1;
-    ctx.fillStyle = shade(R.robe, -0.08);
-    ctx.beginPath();
-    ctx.moveTo(-17, -46); ctx.lineTo(17, -46);
-    ctx.lineTo(23 + sway, -13);
-    for (let i = 0; i <= 8; i++) { const xx = 23 + sway - (i * 46) / 8; ctx.lineTo(xx, -13 + (i % 2 ? -6 : 0)); }
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(-4, -44); ctx.lineTo(-7 + sway, -16); ctx.moveTo(8, -44); ctx.lineTo(10 + sway, -16); ctx.stroke();
-    const tg = ctx.createLinearGradient(-19, -84, 19, -44);
-    tg.addColorStop(0, shade(R.robe, 0.2)); tg.addColorStop(1, shade(R.robe, -0.12));
-    ctx.fillStyle = tg;
-    ctx.beginPath();
-    ctx.moveTo(-19, -82); ctx.quadraticCurveTo(0, -88, 19, -82);
-    ctx.lineTo(16, -44); ctx.lineTo(-16, -44); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(2, -82); ctx.lineTo(4, -46); ctx.stroke();
-    // cordões do capuz
-    ctx.strokeStyle = '#8d99a6'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(-1, -82); ctx.lineTo(-3, -70); ctx.moveTo(5, -82); ctx.lineTo(7, -72); ctx.stroke();
-    ctx.fillStyle = R.belt; ctx.fillRect(-17, -49, 34, 6.5);
-    ctx.fillStyle = R.steel; ctx.fillRect(1, -49.5, 8, 7.5);
-    // emblema verde a brilhar
-    const eg = ctx.createRadialGradient(5, -65, 1, 5, -65, 15);
-    eg.addColorStop(0, rgba(R.emblem, 0.9)); eg.addColorStop(1, rgba(R.emblem, 0));
-    ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(5, -65, 15, 0, TAU); ctx.fill();
-    ctx.fillStyle = shade(R.emblem, 0.3); ctx.beginPath(); ctx.arc(5, -65, 4.5, 0, TAU); ctx.fill();
-    ctx.strokeStyle = shade(R.emblem, -0.3); ctx.lineWidth = 1.5; ctx.stroke();
-    // capuz + cabeça
-    ctx.fillStyle = R.hood;
-    ctx.beginPath(); ctx.ellipse(-1, -96, 19.5, 21, 0, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-19, -86); ctx.quadraticCurveTo(-2, -76, 19, -84); ctx.lineTo(14, -92); ctx.lineTo(-14, -92); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = shade(R.hood, 0.25); ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.ellipse(-1, -96, 19.5, 21, 0, Math.PI * 0.95, Math.PI * 2.05); ctx.stroke();
-    const img = this.faces[def.id];
-    if (img && img.complete && img.naturalWidth) {
-      const hw = 32, hh = hw * (img.naturalHeight / img.naturalWidth);
-      ctx.drawImage(img, 3 - hw / 2, -99 - hh / 2, hw, hh);
-    } else {
-      ctx.fillStyle = R.skin; ctx.beginPath(); ctx.ellipse(3, -98, 14, 17, 0, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#1b1b1f'; ctx.beginPath(); ctx.ellipse(1, -110, 15, 8, 0, 0, TAU); ctx.fill();
-    }
-    // à frente
-    pauldron(13, -76, true);
-    arm(13, -74, f1, f2, fs, true);
-    ctx.restore();
-    if (!ghost) {
-      // faíscas elétricas nas lâminas e rasto do golpe
-      const sgn = flip ? -1 : 1;
-      if (Math.random() < 0.22 && tips.length) {
-        const [lx, ly] = tips[(Math.random() * tips.length) | 0];
-        this.addP({ x: x + sgn * lx * 1.18, y: fy + (bob + ly) * 1.18, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90, life: 0.25, max: 0.25, size: 3.5, color: R.blade, add: true, drag: 2 });
-      }
-      if (!a.slashed && ap > 0.5) {
-        a.slashed = true;
-        const ang = flip ? Math.PI : 0;
-        this.addP({ type: 'spin', x: x + sgn * 30, y: fy - 50, r: 60, life: 0.2, max: 0.2, color: R.blade });
-        void ang;
-      }
+  drawHero(ctx, e, def, x, fy, ghost) { drawHeroModel(this, ctx, e, def, x, fy, ghost); }
+  // Retratos gerados a partir do boneco (para campeões sem arte própria)
+  makePortraits() {
+    let i = 0;
+    for (const id in CHAMP_BY_ID) {
+      const def = CHAMP_BY_ID[id];
+      i++;
+      if (!def.rig || (def.art && def.art.portrait)) continue;
+      const c = document.createElement('canvas');
+      c.width = c.height = 160;
+      const g = c.getContext('2d');
+      const bg = g.createRadialGradient(70, 55, 10, 80, 80, 110);
+      bg.addColorStop(0, shade(def.color, 0.35)); bg.addColorStop(1, shade(def.color, -0.55));
+      g.fillStyle = bg; g.fillRect(0, 0, 160, 160);
+      const k = 1.75, hs = heroScale(def);
+      const headY = 99 * hs + (def.rig.head === 'tree' ? 16 : def.rig.hat ? 7 : 0);
+      g.save();
+      g.scale(k, k);
+      drawHeroModel(this, g, { id: -1000 - i, fx: 0, facing: 0, windup: false }, def, 80 / k - 3 * hs, 72 / k + headY, 'portrait');
+      g.restore();
+      def.art = { ...(def.art || {}), portrait: c.toDataURL('image/png') };
     }
   }
   drawWeapon(ctx, kind, color, s, swing) {
@@ -1257,8 +1129,9 @@ export class Renderer {
         const isMe = me && e.id === me.id;
         const ally = e.team === world.myTeam;
         const bw = 104, bh = 11;
-        const tall = CHAMP_BY_ID[e.champId] && CHAMP_BY_ID[e.champId].rig;
-        const bx = s.x - bw / 2, by = s.y - (tall ? 136 : 72) * z - 26 - ((e.fx & FX.KNOCKUP) ? 26 * z : 0);
+        const cdef = CHAMP_BY_ID[e.champId];
+        const tall = cdef && cdef.rig;
+        const bx = s.x - bw / 2, by = s.y - (tall ? 115 * heroScale(cdef) + (cdef.rig.head === 'tree' ? 22 : cdef.rig.hat ? 10 : 0) : 72) * z - 26 - ((e.fx & FX.KNOCKUP) ? 26 * z : 0);
         ctx.fillStyle = 'rgba(10,12,18,0.85)';
         ctx.fillRect(bx - 22, by - 2, bw + 24, bh + 9);
         // nível

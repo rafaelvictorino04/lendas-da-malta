@@ -23,6 +23,7 @@ class App {
     this.minimap = $('#minimap');
     this.audio = new Audio();
     this.renderer = new Renderer(this.canvas, this.minimap);
+    try { this.renderer.makePortraits(); } catch (e) { console.warn('retratos', e); }
     this.hud = new Hud(this);
     this.input = new Input(this);
     this.session = null;
@@ -519,7 +520,7 @@ class App {
           </div>
           <div class="lcol right">
             <div class="cdetail" style="--c:${def.color}">
-              ${def.art ? `<div class="cd-splash" style="background-image:url('${def.art.splash}')"></div>` : ''}
+              ${def.art && def.art.splash ? `<div class="cd-splash" style="background-image:url('${def.art.splash}')"></div>` : ''}
               <div class="cd-head"><span class="ce" style="${avatarStyle(def)}">${avatarText(def)}</span><div><h2>${esc(def.name)}</h2><div class="ct">${esc(def.title)} · ${def.role}</div><div class="cl">Rotas preferidas: ${def.lanes.slice(0, 2).map((r) => ROLE_NAMES[r]).join(', ')}</div></div></div>
               <p class="lore">${esc(def.lore)}</p>
               <div class="cab"><span class="k">P</span><span class="i">${def.passive.icon}</span><div><b>${esc(def.passive.name)}</b><p>${esc(def.passive.desc)}</p></div></div>

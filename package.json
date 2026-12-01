@@ -1,0 +1,11 @@
+{
+  "name": "lendas-da-malta",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MOBA 5v5 no browser com a malta toda.",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node tools/simtest.js"
+  }
+}

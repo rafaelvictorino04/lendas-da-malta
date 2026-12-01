@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lendas da Malta — MOBA 5v5</title>
+  <meta name="description" content="MOBA 5v5 no browser com a malta toda. Joga contra bots ou online com os amigos.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚔️</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body class="in-menu">
+  <canvas id="game"></canvas>
+
+  <!-- MENU -->
+  <div id="menu" class="screen">
+    <div class="menu-box">
+      <div class="logo"><span class="l1">LENDAS</span><span class="l2">da Malta</span></div>
+      <div class="tagline">MOBA 5 contra 5 · direto no browser · sem instalar nada</div>
+      <label class="namefield">O teu nome<input id="nameIn" maxlength="16" placeholder="ex.: Rafa" autocomplete="off"></label>
+      <button class="btn primary big" id="btnSolo">⚔️ Jogar contra bots</button>
+      <button class="btn big" id="btnHost">🌐 Criar sala online</button>
+      <div class="joinrow"><input id="codeIn" maxlength="5" placeholder="CÓDIGO" autocomplete="off"><button class="btn" id="btnJoin">🔗 Entrar na sala</button></div>
+      <div class="row2"><button class="btn ghost" id="btnHow">📖 Como jogar</button><button class="btn ghost" id="btnSettings">⚙️ Definições</button></div>
+    </div>
+    <div id="champStrip" class="champ-strip"></div>
+    <div class="credit">Feito com HTML5 Canvas + WebRTC · v1.0</div>
+  </div>
+
+  <!-- SALA -->
+  <div id="lobby" class="screen hidden"></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="topbar">
+      <span class="tk ally" id="kBlue">0</span><span class="sw">⚔️</span><span class="tk enemy" id="kRed">0</span>
+      <span class="sep"></span><span id="clock">00:00</span><span class="sep"></span><span id="towers">🏰 0 - 0</span>
+      <span class="sep"></span><span id="mykda"></span><span id="ping"></span>
+    </div>
+    <div id="killfeed"></div>
+    <div id="announce"></div>
+    <div id="recallbar" class="hidden"><div class="fill"></div><span>A voltar à base…</span></div>
+
+    <div id="bottom">
+      <div id="stats"></div>
+      <div id="mainpanel">
+        <div id="portrait"><div class="ring"></div><div class="emoji"></div><div class="lvl">1</div></div>
+        <div id="centerpanel">
+          <div id="abilities"></div>
+          <div id="hpbar" class="bar"><div class="fill"></div><div class="shield"></div><span></span></div>
+          <div id="mpbar" class="bar"><div class="fill"></div><span></span></div>
+        </div>
+        <div id="invpanel">
+          <div id="items"></div>
+          <div class="invrow">
+            <div class="goldbox">🪙 <span id="gold">0</span></div>
+            <button id="shopBtn" class="hbtn" data-tip="st:Loja (P)">🛒</button>
+            <button id="recallBtn" class="hbtn" data-tip="st:Voltar à base (B)">🏠</button>
+            <button id="helpBtn" class="hbtn" data-tip="st:Controlos">❔</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <canvas id="minimap" width="240" height="240"></canvas>
+
+    <div id="chat"><div id="chatlog"></div><input id="chatin" maxlength="120" placeholder="Escreve e carrega Enter (Esc para cancelar)" autocomplete="off"></div>
+
+    <div id="shop" class="hidden">
+      <div class="shop-head"><h2>🛒 Loja</h2><span class="gold">🪙 0</span><span class="farmsg">Volta à base para comprar</span><button class="close">✕</button></div>
+      <div class="shop-tabs"></div>
+      <div class="shop-body"><div class="shop-grid"></div><div class="shop-detail"></div></div>
+      <div class="shop-inv"></div>
+    </div>
+    <div id="scoreboard" class="hidden"></div>
+    <div id="death" class="hidden"></div>
+    <div id="endscreen" class="hidden"></div>
+  </div>
+
+  <!-- SOBREPOSIÇÕES -->
+  <div id="controls" class="overlay hidden"><div class="ovbox wide"><button class="closeOv">✕</button><h2>📖 Como jogar</h2><div id="controlsBody"></div></div></div>
+  <div id="settings" class="overlay hidden"><div class="ovbox"><button class="closeOv">✕</button><h2>⚙️ Definições</h2>
+    <label class="setrow">Volume <input type="range" id="setVol" min="0" max="1" step="0.05"></label>
+    <label class="setrow"><input type="checkbox" id="setVoice"> Locutor por voz (anúncios falados)</label>
+    <label class="setrow"><input type="checkbox" id="setCam"> Câmara presa ao campeão (Y)</label>
+    <label class="setrow"><input type="checkbox" id="setLeft"> Andar com o botão esquerdo (útil em trackpad)</label>
+  </div></div>
+  <div id="pause" class="overlay hidden"><div class="ovbox"><h2>Menu</h2><p id="pauseNote"></p>
+    <button class="btn primary wide" id="pResume">Continuar</button>
+    <button class="btn wide" id="pSettings">⚙️ Definições</button>
+    <button class="btn wide" id="pControls">📖 Controlos</button>
+    <button class="btn danger wide" id="pLeave">Sair da partida</button>
+  </div></div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="toast"></div>
+  <noscript>Este jogo precisa de JavaScript.</noscript>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

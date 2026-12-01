@@ -280,7 +280,8 @@ export function buildTeamSnapshot(game, team) {
 export function eventForTeam(game, ev, team) {
   switch (ev.t) {
     case 'kill': case 'ann': case 'win': case 'tower': case 'chat': return true;
-    case 'cast': case 'atk': return false;
+    case 'atk': return false;
+    case 'cast': { const c = game.byId.get(ev.id); return !!c && (c.team === team || !!c.vis[team]); }
     case 'lvl': case 'gold': case 'buy': { const c = game.byId.get(ev.id); return !!c && c.team === team; }
     case 'dmg': { const s = game.byId.get(ev.s), d = game.byId.get(ev.d); return (s && s.team === team) || (d && d.team === team); }
     default: return ev.x === undefined || game.posVisible(team, ev.x, ev.y);

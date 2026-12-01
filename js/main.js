@@ -3,7 +3,7 @@
 // =============================================================
 import { Game } from './sim.js';
 import { DT, TEAMS, ROLE_NAMES } from './config.js';
-import { CHAMPIONS, CHAMP_BY_ID, SPELLS } from './champions.js';
+import { CHAMPIONS, CHAMP_BY_ID, SPELLS, avatarStyle, avatarText } from './champions.js';
 import { Renderer } from './render.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
@@ -261,7 +261,7 @@ class App {
     $('#setCam').checked = this.input.camLock;
     $('#setCam').addEventListener('change', (e) => { this.input.camLock = e.target.checked; localStorage.setItem('ldm_camlock', e.target.checked ? '1' : '0'); });
     // tira de campeões no menu
-    $('#champStrip').innerHTML = CHAMPIONS.map((c) => `<div class="cs" style="--c:${c.color}" title="${esc(c.name)} — ${esc(c.title)}"><span>${c.emoji}</span><b>${esc(c.name)}</b></div>`).join('');
+    $('#champStrip').innerHTML = CHAMPIONS.map((c) => `<div class="cs" style="--c:${c.color}" title="${esc(c.name)} — ${esc(c.title)}"><span style="${avatarStyle(c)}">${avatarText(c)}</span><b>${esc(c.name)}</b></div>`).join('');
     // controlos
     $('#controlsBody').innerHTML = `
       <div class="ctl-grid">
@@ -483,7 +483,7 @@ class App {
       const ps = st.players.filter((p) => p.team === t);
       const bots = Math.max(0, st.settings.size - ps.length);
       return `<div class="lteam t${t}"><h3>Equipa ${TEAMS[t].name}</h3>
-        ${ps.map((p) => { const c = p.champ ? CHAMP_BY_ID[p.champ] : null; return `<div class="lslot ${p.pid === L.myPid ? 'me' : ''}"><span class="em" style="--c:${c ? c.color : '#444'}">${c ? c.emoji : '❔'}</span><span class="nm">${esc(p.name)}<small>${c ? esc(c.name) : 'a escolher...'}</small></span>${p.pid === 'host' && L.kind !== 'local' ? '<span class="tag">anfitrião</span>' : ''}</div>`; }).join('')}
+        ${ps.map((p) => { const c = p.champ ? CHAMP_BY_ID[p.champ] : null; return `<div class="lslot ${p.pid === L.myPid ? 'me' : ''}"><span class="em" style="${c ? avatarStyle(c) : '--c:#444'}">${c ? avatarText(c) : '❔'}</span><span class="nm">${esc(p.name)}<small>${c ? esc(c.name) : 'a escolher...'}</small></span>${p.pid === 'host' && L.kind !== 'local' ? '<span class="tag">anfitrião</span>' : ''}</div>`; }).join('')}
         ${Array.from({ length: bots }, () => `<div class="lslot bot"><span class="em">🤖</span><span class="nm">Bot<small>${DIFF_NAMES[st.settings.diff]}</small></span></div>`).join('')}
       </div>`;
     };
@@ -513,13 +513,14 @@ class App {
           <div class="lcol mid">
             <h3>Escolhe o teu campeão</h3>
             <div class="cgrid">
-              ${CHAMPIONS.map((c) => { const tk = taken.get(c.id); const mine = me && me.champ === c.id; return `<div class="ccard ${mine ? 'mine' : ''} ${tk && !mine ? 'taken' : ''} ${sel === c.id ? 'sel' : ''}" data-id="${c.id}" style="--c:${c.color}"><div class="ce">${c.emoji}</div><div class="cn">${esc(c.name)}</div><div class="cr">${c.role}</div>${tk && !mine ? `<div class="ctk">${esc(tk.name)}</div>` : ''}</div>`; }).join('')}
+              ${CHAMPIONS.map((c) => { const tk = taken.get(c.id); const mine = me && me.champ === c.id; return `<div class="ccard ${mine ? 'mine' : ''} ${tk && !mine ? 'taken' : ''} ${sel === c.id ? 'sel' : ''}" data-id="${c.id}" style="--c:${c.color}"><div class="ce" style="${avatarStyle(c)}">${avatarText(c)}</div><div class="cn">${esc(c.name)}</div><div class="cr">${c.role}</div>${tk && !mine ? `<div class="ctk">${esc(tk.name)}</div>` : ''}</div>`; }).join('')}
             </div>
             ${L.kind === 'local' ? '' : '<div class="lchat"><div id="lchatlog"></div><input id="lchatin" maxlength="120" placeholder="Escreve para a sala e carrega Enter"></div>'}
           </div>
           <div class="lcol right">
             <div class="cdetail" style="--c:${def.color}">
-              <div class="cd-head"><span class="ce">${def.emoji}</span><div><h2>${esc(def.name)}</h2><div class="ct">${esc(def.title)} · ${def.role}</div><div class="cl">Rotas preferidas: ${def.lanes.slice(0, 2).map((r) => ROLE_NAMES[r]).join(', ')}</div></div></div>
+              ${def.art ? `<div class="cd-splash" style="background-image:url('${def.art.splash}')"></div>` : ''}
+              <div class="cd-head"><span class="ce" style="${avatarStyle(def)}">${avatarText(def)}</span><div><h2>${esc(def.name)}</h2><div class="ct">${esc(def.title)} · ${def.role}</div><div class="cl">Rotas preferidas: ${def.lanes.slice(0, 2).map((r) => ROLE_NAMES[r]).join(', ')}</div></div></div>
               <p class="lore">${esc(def.lore)}</p>
               <div class="cab"><span class="k">P</span><span class="i">${def.passive.icon}</span><div><b>${esc(def.passive.name)}</b><p>${esc(def.passive.desc)}</p></div></div>
               ${def.abilities.map((a, i) => `<div class="cab ${i === 3 ? 'ult' : ''}"><span class="k">${KEYS[i]}</span><span class="i">${a.icon}</span><div><b>${esc(a.name)}</b><p>${esc(a.desc)}</p></div></div>`).join('')}

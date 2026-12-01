@@ -17,43 +17,49 @@ const stats = (base, over = {}) => ({ ...BASE[base], ...over });
 export const CHAMPIONS = [
   // ---------------------------------------------------------------
   {
-    id: 'rafaelv', name: 'RafaelV', title: 'O Arquimago', role: 'Mago', color: '#9d4edd', initials: 'RV', emoji: '🧙',
-    lanes: ['mid', 'bot', 'top', 'jg', 'sup'], projStyle: 'arcane', weapon: 'staff',
+    id: 'rafaelv', name: 'RafaelV', title: 'O Espadachim Rúnico', role: 'Mago', color: '#3a86ff', initials: 'RV', emoji: '⚔️',
+    lanes: ['mid', 'bot', 'top', 'jg', 'sup'], projStyle: 'runesword', weapon: 'blades',
     stats: stats('mage'),
-    lore: 'Diz que estudou magia num canal de YouTube. Os meteoros dizem que é verdade.',
+    lore: 'Empunha duas lâminas rúnicas carregadas de relâmpago. Ninguém sabe onde as arranjou, e ele também não conta.',
+    art: { portrait: 'assets/rafaelv/portrait.jpg', splash: 'assets/rafaelv/splash.jpg' },
+    rig: {
+      face: 'assets/rafaelv/face.png', robe: '#26324a', hood: '#1c2433', pants: '#1a2230', boots: '#3a2a1f', belt: '#4a3222',
+      steel: '#9aa7b3', trim: '#c9a227', glove: '#4a3426', blade: '#5ec8ff', emblem: '#7bf15a', skin: '#e0b48f',
+    },
     passive: {
-      name: 'Sobrecarga', icon: '🔋', desc: 'Lançar W, E ou R reduz a recarga do Orbe Arcano (Q) em 1,5s.',
+      name: 'Sobrecarga', icon: '🔋', desc: 'Lançar W, E ou R reduz a recarga da Lâmina Rúnica (Q) em 1,5s.',
       onCast(G, c, slot) { if (slot >= 1 && slot <= 3) G.reduceCd(c, 0, 1.5); },
     },
     build: ['botas_arcanas', 'orbe', 'chapeu', 'cetro', 'veu', 'chama'],
     skillOrder: [0, 1, 2],
     abilities: [
       {
-        name: 'Orbe Arcano', icon: '🔮', cd: [5, 4.5, 4, 3.5, 3], cost: [45, 50, 55, 60, 65], range: 1050, target: 'skillshot', width: 60, windup: 0.18,
-        desc: 'Dispara um orbe que causa 80/125/170/215/260 (+60% PH) de dano mágico ao primeiro inimigo atingido.',
+        name: 'Lâmina Rúnica', icon: '🗡️', cd: [5, 4.5, 4, 3.5, 3], cost: [45, 50, 55, 60, 65], range: 1050, target: 'skillshot', width: 60, windup: 0.18,
+        desc: 'Arremessa uma lâmina espectral que causa 80/125/170/215/260 (+60% PH) de dano mágico ao primeiro inimigo atingido.',
         ai: { use: 'skillshot', range: 1000, farm: true },
         cast(G, c, t, r) {
           G.projectile(c, {
-            tx: t.x, ty: t.y, speed: 1500, range: 1050, width: 60, style: 'arcane', color: '#c77dff',
-            onHit: (tg) => { G.dmg(c, tg, G.calc(c, V([80, 125, 170, 215, 260], r), 0, 0.6), 'magic'); G.fx('burst', tg.x, tg.y, { color: '#c77dff' }); },
+            tx: t.x, ty: t.y, speed: 1600, range: 1050, width: 60, style: 'runesword', color: '#5ec8ff',
+            onHit: (tg) => { G.dmg(c, tg, G.calc(c, V([80, 125, 170, 215, 260], r), 0, 0.6), 'magic'); G.fx('zap', tg.x, tg.y, { color: '#7fd8ff', r: 90 }); },
           });
           G.sound('magic', c);
         },
       },
       {
-        name: 'Fenda Gravitacional', icon: '🌀', cd: [12, 11, 10, 9, 8], cost: [70, 75, 80, 85, 90], range: 850, radius: 260, target: 'ground', windup: 0.15,
-        desc: 'Abre uma fenda que, após 0,6s, causa 70/110/150/190/230 (+50% PH) de dano mágico e abranda os inimigos em 40% durante 1,5s.',
+        name: 'Fenda Relâmpago', icon: '⚡', cd: [12, 11, 10, 9, 8], cost: [70, 75, 80, 85, 90], range: 850, radius: 260, target: 'ground', windup: 0.15,
+        desc: 'Crava as lâminas no chão e abre uma fenda elétrica que, após 0,6s, causa 70/110/150/190/230 (+50% PH) de dano mágico e abranda os inimigos em 40% durante 1,5s.',
         ai: { use: 'ground', range: 850, delay: 0.75, farm: true },
         cast(G, c, t, r) {
           G.area(c, {
-            x: t.x, y: t.y, radius: 260, delay: 0.6, style: 'telegraph', color: '#9d4edd',
+            x: t.x, y: t.y, radius: 260, delay: 0.6, style: 'telegraph', color: '#3a86ff',
             onTrigger: (a) => {
               for (const e of G.enemiesIn(c.team, a.x, a.y, a.radius)) {
                 G.dmg(c, e, G.calc(c, V([70, 110, 150, 190, 230], r), 0, 0.5), 'magic');
                 G.buff(e, 'slow', 1.5, 0.4, c);
               }
-              G.fx('ring', a.x, a.y, { color: '#c77dff', r: a.radius });
-              G.sound('boom', a);
+              G.fx('zap', a.x, a.y, { color: '#7fd8ff', r: a.radius });
+              G.fx('ring', a.x, a.y, { color: '#5ec8ff', r: a.radius });
+              G.sound('zap', a);
             },
           });
         },
@@ -65,18 +71,19 @@ export const CHAMPIONS = [
         cast(G, c, t) { G.blink(c, t.x, t.y, 450); G.buff(c, 'speed', 1.5, 0.25, c); },
       },
       {
-        name: 'Chuva de Meteoros', icon: '☄️', cd: [100, 85, 70], cost: 100, range: 950, radius: 420, target: 'ground', windup: 0.25,
-        desc: 'ULTIMATE: Invoca meteoros sobre uma área. Após 1s causam 250/400/550 (+90% PH) de dano mágico e atordoam durante 0,8s.',
+        name: 'Chuva de Lâminas', icon: '⚔️', cd: [100, 85, 70], cost: 100, range: 950, radius: 420, target: 'ground', windup: 0.25,
+        desc: 'ULTIMATE: Faz chover lâminas espectrais sobre uma área. Após 1s cravam-se no chão, causando 250/400/550 (+90% PH) de dano mágico e atordoando durante 0,8s.',
         ai: { use: 'ground', range: 950, delay: 1.25, ult: true },
         cast(G, c, t, r) {
           G.area(c, {
-            x: t.x, y: t.y, radius: 420, delay: 1.0, style: 'meteor', color: '#ff7b00',
+            x: t.x, y: t.y, radius: 420, delay: 1.0, style: 'swordrain', color: '#5ec8ff',
             onTrigger: (a) => {
               for (const e of G.enemiesIn(c.team, a.x, a.y, a.radius)) {
                 G.dmg(c, e, G.calc(c, V([250, 400, 550], r), 0, 0.9), 'magic');
                 G.buff(e, 'stun', 0.8, 0, c);
               }
-              G.fx('explosion', a.x, a.y, { color: '#ff7b00', r: a.radius });
+              G.fx('explosion', a.x, a.y, { color: '#5ec8ff', r: a.radius });
+              G.fx('zap', a.x, a.y, { color: '#bdeaff', r: a.radius });
               G.sound('bigboom', a);
               G.shake(a.x, a.y, 14);
             },
@@ -644,6 +651,12 @@ export const CHAMPIONS = [
 ];
 
 export const CHAMP_BY_ID = Object.fromEntries(CHAMPIONS.map((c) => [c.id, c]));
+
+// Avatar para a interface: usa a arte do campeão se existir, senão o emoji
+export function avatarStyle(def) {
+  return `--c:${def.color};` + (def.art ? `background-image:url('${def.art.portrait}');background-size:cover;background-position:center;` : '');
+}
+export const avatarText = (def) => (def.art ? '' : def.emoji);
 
 // Feitiços de invocador (iguais para todos)
 export const SPELLS = [

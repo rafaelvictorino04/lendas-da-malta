@@ -1,7 +1,7 @@
 // =============================================================
 //  HUD em DOM: barra principal, loja, placar, chat, anúncios
 // =============================================================
-import { CHAMP_BY_ID, SPELLS, V } from './champions.js';
+import { CHAMP_BY_ID, SPELLS, V, avatarStyle, avatarText } from './champions.js';
 import { ITEMS, ITEM_BY_ID, SHOP_CATS, fmtStat } from './items.js';
 import { TEAMS, ROLE_NAMES } from './config.js';
 
@@ -110,7 +110,8 @@ export class Hud {
     if (!me) return;
     const def = CHAMP_BY_ID[me.champId];
     this.champId = def.id;
-    $('#portrait .emoji').textContent = def.emoji;
+    $('#portrait .emoji').textContent = avatarText(def);
+    $('#portrait .emoji').style.cssText = avatarStyle(def);
     $('#portrait').style.setProperty('--c', def.color);
     $('#portrait').dataset.tip = `st:${def.name} — ${def.title} (${def.role})`;
     const abs = $('#abilities');
@@ -354,7 +355,7 @@ export class Hud {
       ${ps.map((p) => {
         const c = CHAMP_BY_ID[p.champ];
         return `<div class="sbrow ${p.dead ? 'dead' : ''} ${world.me && p.slot === world.me.slot ? 'me' : ''}">
-          <span class="em" style="--c:${c.color}">${c.emoji}<b>${p.lvl}</b></span>
+          <span class="em" style="${avatarStyle(c)}">${avatarText(c)}<b>${p.lvl}</b></span>
           <span class="nm">${esc(p.name)}<small>${c.name} · ${ROLE_NAMES[p.role] || ''}${p.bot ? ' · bot' : ''}</small></span>
           <span class="kda">${p.k} / ${p.d} / ${p.a}</span><span class="cs">🗡️ ${p.cs}</span>
           <span class="its">${p.items.map((i) => `<i>${i ? ITEM_BY_ID[i].icon : ''}</i>`).join('')}</span>

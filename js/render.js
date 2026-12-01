@@ -47,6 +47,13 @@ export class Renderer {
     this.fog = document.createElement('canvas');
     this.fctx = this.fog.getContext('2d');
     this.quality = 1;
+    this.anims = new Map();
+    this.lastDt = 1 / 60;
+    this.faces = {};
+    for (const id in CHAMP_BY_ID) {
+      const d = CHAMP_BY_ID[id];
+      if (d.rig && d.rig.face) { const img = new Image(); img.src = d.rig.face; this.faces[id] = img; }
+    }
     this.buildAssets();
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -211,6 +218,7 @@ export class Renderer {
         case 'gold':
           if (ev.id === meId) this.texts.push({ x: ev.x, y: ev.y - 80, txt: `+${ev.a} 🪙`, color: '#ffd166', size: 15, life: 1.2, max: 1.2, vy: -45 });
           break;
+        case 'cast': this.animOf(ev.id).castT = this.time; break;
         case 'lvl':
           this.spawnFx({ n: 'levelup', x: ev.x, y: ev.y, c: '#ffd166' });
           if (ev.id === meId) this.texts.push({ x: ev.x, y: ev.y - 110, txt: 'SUBISTE DE NÍVEL!', color: '#ffd166', size: 18, life: 1.6, max: 1.6, vy: -30 });
@@ -276,8 +284,14 @@ export class Renderer {
   }
 
   // ------------------------------------------------------------ ciclo de desenho
+  animOf(id) {
+    let a = this.anims.get(id);
+    if (!a) { a = { px: null, py: null, phase: 0, speed: 0, atkT: -9, castT: -9, lastW: false, slashed: true }; this.anims.set(id, a); }
+    return a;
+  }
   render(world, dt, ui) {
     this.time += dt;
+    this.lastDt = dt;
     this.adapt(dt);
     const ctx = this.ctx, dpr = this.dpr, z = this.cam.zoom;
     // tremor
@@ -503,7 +517,8 @@ export class Renderer {
         g.life -= 1 / 60;
         if (g.life <= 0) continue;
         ctx.globalAlpha = (invis ? 0.4 : 1) * g.life * 1.6;
-        ctx.drawImage(this.sprites[e.champId], g.x - r, g.y - r, r * 2, r * 2);
+        if (CHAMP_BY_ID[e.champId].rig) this.drawHero(ctx, e, CHAMP_BY_ID[e.champId], g.x, g.y + 20, true);
+        else ctx.drawImage(this.sprites[e.champId], g.x - r, g.y - r, r * 2, r * 2);
       }
       ctx.globalAlpha = invis ? 0.4 : 1;
       const left = gh.filter((g) => g.life > 0);
@@ -537,26 +552,227 @@ export class Renderer {
     // arma / direção
     const fa = e.facing || 0;
     const def = CHAMP_BY_ID[e.champId];
-    ctx.save();
-    ctx.translate(x, yy); ctx.rotate(fa);
-    this.drawWeapon(ctx, def.weapon, def.color, s, e.windup ? Math.sin(t * 30) * 0.3 : 0);
-    ctx.restore();
-    ctx.drawImage(this.sprites[e.champId], x - s, yy - s, s * 2, s * 2);
-    if (fx & FX.SHIELD) {
-      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.strokeStyle = 'rgba(255,245,200,0.75)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(x, yy, r + 12, 0, TAU); ctx.fill(); ctx.stroke();
+    let top = yy - r;
+    if (def.rig) {
+      this.drawHero(ctx, e, def, x, yy + 20, false);
+      top = yy + 20 - 150;
+      if (fx & FX.SHIELD) {
+        ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.strokeStyle = 'rgba(255,245,200,0.7)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(x, yy - 45, 55, 84, 0, 0, TAU); ctx.fill(); ctx.stroke();
+      }
+    } else {
+      ctx.save();
+      ctx.translate(x, yy); ctx.rotate(fa);
+      this.drawWeapon(ctx, def.weapon, def.color, s, e.windup ? Math.sin(t * 30) * 0.3 : 0);
+      ctx.restore();
+      ctx.drawImage(this.sprites[e.champId], x - s, yy - s, s * 2, s * 2);
+      if (fx & FX.SHIELD) {
+        ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.strokeStyle = 'rgba(255,245,200,0.75)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, yy, r + 12, 0, TAU); ctx.fill(); ctx.stroke();
+      }
     }
     if (fx & (FX.STUN | FX.KNOCKUP)) {
       ctx.font = `18px ${EMOJI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (let i = 0; i < 3; i++) {
         const a = t * 5 + (i / 3) * TAU;
-        ctx.fillText('⭐', x + Math.cos(a) * 30, yy - r - 16 + Math.sin(a) * 8);
+        ctx.fillText('⭐', x + Math.cos(a) * 30, top - 16 + Math.sin(a) * 8);
       }
     }
-    if (fx & FX.TAUNT) { ctx.fillStyle = '#ff4d4d'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', x, yy - r - 14); }
+    if (fx & FX.TAUNT) { ctx.fillStyle = '#ff4d4d'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('!', x, top - 14); }
     if (fx & FX.SPEED && Math.random() < 0.3) this.addP({ x: x - Math.cos(fa) * 30, y: y + 10 - Math.sin(fa) * 30, vx: -Math.cos(fa) * 60, vy: -Math.sin(fa) * 60, life: 0.3, max: 0.3, size: 5, color: 'rgba(255,255,255,0.6)', add: false, drag: 1 });
     if (fx & FX.HEAL && Math.random() < 0.15) this.addP({ type: 'plus', x: x + (Math.random() - 0.5) * 50, y: y - 10, vx: 0, vy: -50, life: 0.7, max: 0.7, size: 12, color: '#7bf1a8' });
     ctx.restore();
+  }
+  // Lâmina espectral (usada nas mãos do herói, nos projéteis e na chuva de lâminas)
+  drawBlade(ctx, hx, hy, ang, len, w, glow, col = '#5ec8ff', grip = true) {
+    const dx = Math.sin(ang), dy = Math.cos(ang);
+    const px = dy, py = -dx;
+    const b0x = hx + dx * 7, b0y = hy + dy * 7;
+    const tx = hx + dx * len, ty = hy + dy * len;
+    const n1x = hx + dx * len * 0.86, n1y = hy + dy * len * 0.86;
+    ctx.save();
+    ctx.shadowColor = rgba(col, Math.min(1, 0.55 + 0.3 * glow));
+    ctx.shadowBlur = 8 + 7 * Math.min(2, glow);
+    const g = ctx.createLinearGradient(b0x, b0y, tx, ty);
+    g.addColorStop(0, 'rgba(170,230,255,0.95)'); g.addColorStop(1, rgba(col, 0.8));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(b0x + px * w / 2, b0y + py * w / 2);
+    ctx.lineTo(n1x + px * w * 0.42, n1y + py * w * 0.42);
+    ctx.lineTo(tx, ty);
+    ctx.lineTo(n1x - px * w * 0.42, n1y - py * w * 0.42);
+    ctx.lineTo(b0x - px * w / 2, b0y - py * w / 2);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(30,80,140,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(b0x, b0y); ctx.lineTo(n1x, n1y); ctx.stroke();
+    ctx.strokeStyle = 'rgba(220,250,255,0.9)'; ctx.lineWidth = 1.4;
+    for (const f of [0.3, 0.5, 0.7]) {
+      const cx = hx + dx * len * f, cy = hy + dy * len * f;
+      ctx.beginPath(); ctx.moveTo(cx + px * w * 0.25, cy + py * w * 0.25); ctx.lineTo(cx - px * w * 0.1 + dx * 3, cy - py * w * 0.1 + dy * 3); ctx.stroke();
+    }
+    if (grip) {
+      ctx.strokeStyle = '#3b2618'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(hx - dx * 9, hy - dy * 9); ctx.lineTo(hx + dx * 4, hy + dy * 4); ctx.stroke();
+      ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 4.5;
+      ctx.beginPath(); ctx.moveTo(hx + dx * 5 + px * 10, hy + dy * 5 + py * 10); ctx.lineTo(hx + dx * 5 - px * 10, hy + dy * 5 - py * 10); ctx.stroke();
+      ctx.fillStyle = '#4cc9f0';
+      ctx.beginPath(); ctx.arc(hx + dx * 5, hy + dy * 5, 2.6, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx - dx * 10, hy - dy * 10, 2.4, 0, TAU); ctx.fill();
+    }
+  }
+  drawHero(ctx, e, def, x, fy, ghost) {
+    const R = def.rig, t = this.time, DEG = Math.PI / 180;
+    const a = this.animOf(e.id);
+    if (!ghost) {
+      if (a.px === null) { a.px = x; a.py = fy; }
+      const d = Math.hypot(x - a.px, fy - a.py);
+      a.px = x; a.py = fy;
+      const dt = Math.max(1 / 240, this.lastDt);
+      a.speed += (Math.min(d / dt, 900) - a.speed) * Math.min(1, dt * 12);
+      a.phase += Math.min(d, 60) * 0.075;
+      const w = !!e.windup;
+      if (w && !a.lastW) { a.atkT = t; a.slashed = false; }
+      a.lastW = w;
+    }
+    const fx = e.fx || 0;
+    const moving = a.speed > 40 && !(fx & (FX.STUN | FX.ROOT | FX.KNOCKUP));
+    const flip = Math.cos(e.facing || 0) < 0;
+    const ph = a.phase, sw = moving ? Math.sin(ph) : 0;
+    const bob = moving ? -Math.abs(Math.sin(ph)) * 3.2 : Math.sin(t * 2.2 + e.id) * 1.2;
+    const lean = fx & FX.DASH ? 0.3 : moving ? 0.07 : 0;
+    const lerp = (u, v, k) => u + (v - u) * k;
+    // poses dos braços (graus a partir da vertical para baixo; positivo = para a frente)
+    let f1 = 32, f2 = 78, fs = 112, b1 = -28, b2 = 2, bs = -158;
+    if (moving) { f1 -= sw * 24; f2 -= sw * 18; b1 += sw * 24; b2 += sw * 14; }
+    const ap = (t - a.atkT) / 0.32;
+    if (ap >= 0 && ap < 1) {
+      if (ap < 0.4) { const k = ap / 0.4; f1 = lerp(f1, 160, k); f2 = lerp(f2, 175, k); fs = lerp(fs, 215, k); }
+      else { const k = 1 - Math.pow(1 - (ap - 0.4) / 0.6, 3); f1 = lerp(160, 70, k); f2 = lerp(175, 80, k); fs = lerp(215, 45, k); }
+    }
+    const cp = (t - a.castT) / 0.5;
+    let glow = 0.55 + 0.35 * Math.sin(t * 4 + e.id);
+    if (cp >= 0 && cp < 1) {
+      const k = Math.sin(Math.min(1, cp * 1.6) * Math.PI * 0.5) * (cp < 0.7 ? 1 : (1 - cp) / 0.3);
+      f1 = lerp(f1, 168, k); f2 = lerp(f2, 178, k); fs = lerp(fs, 182, k);
+      b1 = lerp(b1, -168, k); b2 = lerp(b2, -178, k); bs = lerp(bs, -182, k);
+      glow += k * 1.2;
+    }
+    ctx.save();
+    if (ghost) ctx.globalAlpha *= 0.55;
+    ctx.translate(x, fy);
+    ctx.scale(flip ? -1.18 : 1.18, 1.18);
+    ctx.rotate(lean);
+    ctx.translate(0, bob);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // aura ao lançar
+    if (glow > 1.1 && !ghost) {
+      const g = ctx.createRadialGradient(0, -60, 10, 0, -60, 90);
+      g.addColorStop(0, rgba(R.blade, 0.35 * (glow - 1))); g.addColorStop(1, rgba(R.blade, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, -60, 90, 0, TAU); ctx.fill();
+    }
+    const tips = [];
+    const arm = (sx, sy, d1, d2, ds, front) => {
+      const r1 = d1 * DEG, r2 = d2 * DEG, rs = ds * DEG;
+      const ex = sx + Math.sin(r1) * 17, ey = sy + Math.cos(r1) * 17;
+      const hx = ex + Math.sin(r2) * 16, hy = ey + Math.cos(r2) * 16;
+      this.drawBlade(ctx, hx, hy, rs, 62, 10, glow, R.blade);
+      tips.push([hx + Math.sin(rs) * 50, hy + Math.cos(rs) * 50]);
+      ctx.strokeStyle = front ? R.robe : shade(R.robe, -0.3); ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.strokeStyle = front ? R.steel : shade(R.steel, -0.35); ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.strokeStyle = R.trim; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(lerp(ex, hx, 0.45) - 3, lerp(ey, hy, 0.45)); ctx.lineTo(lerp(ex, hx, 0.45) + 3, lerp(ey, hy, 0.45)); ctx.stroke();
+      ctx.fillStyle = front ? R.glove : shade(R.glove, -0.3);
+      ctx.beginPath(); ctx.arc(hx, hy, 5.5, 0, TAU); ctx.fill();
+    };
+    const leg = (hx, ang, front) => {
+      const L = 21;
+      const kx = hx + Math.sin(ang) * L, ky = -40 + Math.cos(ang) * L;
+      const bend = moving ? Math.max(0, Math.sin(ph + (front ? Math.PI : 0))) * 0.7 : 0.06;
+      const a2 = ang - bend;
+      const fx2 = kx + Math.sin(a2) * L, fy2 = ky + Math.cos(a2) * L;
+      ctx.strokeStyle = front ? R.pants : shade(R.pants, -0.3); ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.moveTo(hx, -40); ctx.lineTo(kx, ky); ctx.lineTo(fx2, fy2); ctx.stroke();
+      ctx.fillStyle = front ? R.boots : shade(R.boots, -0.35);
+      ctx.beginPath(); ctx.ellipse(fx2 + 3.5, fy2 - 1.5, 8.5, 5.2, 0, 0, TAU); ctx.fill();
+    };
+    const pauldron = (px, py, front) => {
+      const g = ctx.createLinearGradient(px - 12, py - 10, px + 12, py + 10);
+      g.addColorStop(0, shade(R.steel, front ? 0.35 : 0)); g.addColorStop(1, shade(R.steel, front ? -0.25 : -0.5));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(px, py, 15, 11.5, -0.25, 0, TAU); ctx.fill();
+      ctx.strokeStyle = R.trim; ctx.lineWidth = 2.6; ctx.stroke();
+      ctx.fillStyle = R.blade; ctx.beginPath(); ctx.arc(px + 1, py - 1, 2.6, 0, TAU); ctx.fill();
+    };
+    // atrás
+    arm(-12, -74, b1, b2, bs, false);
+    pauldron(-12, -76, false);
+    leg(-4, -sw * 0.5, false);
+    leg(4, sw * 0.5, true);
+    // manto (com bainha rasgada a abanar)
+    const sway = moving ? Math.sin(ph) * 3 : Math.sin(t * 1.6 + e.id) * 1;
+    ctx.fillStyle = shade(R.robe, -0.08);
+    ctx.beginPath();
+    ctx.moveTo(-17, -46); ctx.lineTo(17, -46);
+    ctx.lineTo(23 + sway, -13);
+    for (let i = 0; i <= 8; i++) { const xx = 23 + sway - (i * 46) / 8; ctx.lineTo(xx, -13 + (i % 2 ? -6 : 0)); }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-4, -44); ctx.lineTo(-7 + sway, -16); ctx.moveTo(8, -44); ctx.lineTo(10 + sway, -16); ctx.stroke();
+    const tg = ctx.createLinearGradient(-19, -84, 19, -44);
+    tg.addColorStop(0, shade(R.robe, 0.2)); tg.addColorStop(1, shade(R.robe, -0.12));
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.moveTo(-19, -82); ctx.quadraticCurveTo(0, -88, 19, -82);
+    ctx.lineTo(16, -44); ctx.lineTo(-16, -44); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(2, -82); ctx.lineTo(4, -46); ctx.stroke();
+    // cordões do capuz
+    ctx.strokeStyle = '#8d99a6'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-1, -82); ctx.lineTo(-3, -70); ctx.moveTo(5, -82); ctx.lineTo(7, -72); ctx.stroke();
+    ctx.fillStyle = R.belt; ctx.fillRect(-17, -49, 34, 6.5);
+    ctx.fillStyle = R.steel; ctx.fillRect(1, -49.5, 8, 7.5);
+    // emblema verde a brilhar
+    const eg = ctx.createRadialGradient(5, -65, 1, 5, -65, 15);
+    eg.addColorStop(0, rgba(R.emblem, 0.9)); eg.addColorStop(1, rgba(R.emblem, 0));
+    ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(5, -65, 15, 0, TAU); ctx.fill();
+    ctx.fillStyle = shade(R.emblem, 0.3); ctx.beginPath(); ctx.arc(5, -65, 4.5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = shade(R.emblem, -0.3); ctx.lineWidth = 1.5; ctx.stroke();
+    // capuz + cabeça
+    ctx.fillStyle = R.hood;
+    ctx.beginPath(); ctx.ellipse(-1, -96, 19.5, 21, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-19, -86); ctx.quadraticCurveTo(-2, -76, 19, -84); ctx.lineTo(14, -92); ctx.lineTo(-14, -92); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = shade(R.hood, 0.25); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(-1, -96, 19.5, 21, 0, Math.PI * 0.95, Math.PI * 2.05); ctx.stroke();
+    const img = this.faces[def.id];
+    if (img && img.complete && img.naturalWidth) {
+      const hw = 32, hh = hw * (img.naturalHeight / img.naturalWidth);
+      ctx.drawImage(img, 3 - hw / 2, -99 - hh / 2, hw, hh);
+    } else {
+      ctx.fillStyle = R.skin; ctx.beginPath(); ctx.ellipse(3, -98, 14, 17, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#1b1b1f'; ctx.beginPath(); ctx.ellipse(1, -110, 15, 8, 0, 0, TAU); ctx.fill();
+    }
+    // à frente
+    pauldron(13, -76, true);
+    arm(13, -74, f1, f2, fs, true);
+    ctx.restore();
+    if (!ghost) {
+      // faíscas elétricas nas lâminas e rasto do golpe
+      const sgn = flip ? -1 : 1;
+      if (Math.random() < 0.22 && tips.length) {
+        const [lx, ly] = tips[(Math.random() * tips.length) | 0];
+        this.addP({ x: x + sgn * lx * 1.18, y: fy + (bob + ly) * 1.18, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90, life: 0.25, max: 0.25, size: 3.5, color: R.blade, add: true, drag: 2 });
+      }
+      if (!a.slashed && ap > 0.5) {
+        a.slashed = true;
+        const ang = flip ? Math.PI : 0;
+        this.addP({ type: 'spin', x: x + sgn * 30, y: fy - 50, r: 60, life: 0.2, max: 0.2, color: R.blade });
+        void ang;
+      }
+    }
   }
   drawWeapon(ctx, kind, color, s, swing) {
     ctx.save();
@@ -799,7 +1015,19 @@ export class Renderer {
     ctx.stroke();
     ctx.fillStyle = rgba(enemy ? '#ff5050' : col, 0.25);
     ctx.beginPath(); ctx.arc(e.x, e.y, R * prog, 0, TAU); ctx.fill();
-    if (e.style === 'meteor') {
+    if (e.style === 'swordrain') {
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4 + e.id, rr = R * (i === 0 ? 0 : 0.35 + ((i * 37) % 10) / 16);
+        const delay = (i % 4) * 0.08;
+        const k = Math.max(0, Math.min(1, (prog - delay) / (1 - delay)));
+        const sx = e.x + Math.cos(a) * rr, sy = e.y + Math.sin(a) * rr * 0.8;
+        const h = (1 - k) * 700;
+        ctx.globalAlpha = 0.35 + 0.65 * k;
+        this.drawBlade(ctx, sx, sy - h - 90, 0, 90, 16, 1.5, col, true);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = rgba(col, 0.25 * k); ctx.beginPath(); ctx.ellipse(sx, sy, 22, 9, 0, 0, TAU); ctx.fill();
+      }
+    } else if (e.style === 'meteor') {
       const h = (1 - prog) * 900;
       for (let i = 0; i < 3; i++) {
         const ox = (i - 1) * R * 0.45, oy = ((i * 37) % 3 - 1) * R * 0.3;
@@ -849,6 +1077,13 @@ export class Renderer {
     };
     switch (p.style) {
       case 'arcane': trail(22, col); glowBall(16, col); break;
+      case 'runesword': {
+        const big = (p.r || 8) > 15;
+        trail(big ? 26 : 12, col);
+        const len = big ? 74 : 40;
+        this.drawBlade(ctx, x - Math.cos(ang) * len * 0.6, y - Math.sin(ang) * len * 0.6, Math.PI / 2 - ang, len, big ? 13 : 8, 1.4, col, big);
+        break;
+      }
       case 'holy': trail(26, col); glowBall(18, col); break;
       case 'star': trail(12, col); glowBall(9, col); break;
       case 'bullet':
@@ -1022,7 +1257,8 @@ export class Renderer {
         const isMe = me && e.id === me.id;
         const ally = e.team === world.myTeam;
         const bw = 104, bh = 11;
-        const bx = s.x - bw / 2, by = s.y - (34 + 38) * z - 26 - ((e.fx & FX.KNOCKUP) ? 26 * z : 0);
+        const tall = CHAMP_BY_ID[e.champId] && CHAMP_BY_ID[e.champId].rig;
+        const bx = s.x - bw / 2, by = s.y - (tall ? 136 : 72) * z - 26 - ((e.fx & FX.KNOCKUP) ? 26 * z : 0);
         ctx.fillStyle = 'rgba(10,12,18,0.85)';
         ctx.fillRect(bx - 22, by - 2, bw + 24, bh + 9);
         // nível
@@ -1176,8 +1412,9 @@ export class Renderer {
     for (const e of world.visibleEntities()) {
       if (!(e.kind === 'champ' || e.kind === 'minion' || e.kind === 'monster' || e.kind === 'tower' || e.kind === 'nexus' || e.kind === 'turret')) continue;
       if (e.dead) continue;
-      const ex = e.rx ?? e.x, ey = (e.ry ?? e.y) - (e.kind === 'tower' ? 60 : e.kind === 'nexus' ? 50 : 0);
-      const r = (e.kind === 'tower' ? 90 : e.kind === 'nexus' ? 140 : (e.r || 30)) + 22;
+      const tall = e.kind === 'champ' && CHAMP_BY_ID[e.champId] && CHAMP_BY_ID[e.champId].rig;
+      const ex = e.rx ?? e.x, ey = (e.ry ?? e.y) - (e.kind === 'tower' ? 60 : e.kind === 'nexus' ? 50 : tall ? 45 : 0);
+      const r = (e.kind === 'tower' ? 90 : e.kind === 'nexus' ? 140 : tall ? 66 : (e.r || 30)) + 22;
       const d = Math.hypot(w.x - ex, w.y - ey);
       if (d > r) continue;
       const score = d - (e.kind === 'champ' ? 40 : 0) - (e.team !== myTeam ? 10 : 0);

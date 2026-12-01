@@ -797,7 +797,7 @@ export class Game {
     const ab = c.def.abilities[slot];
     ab.cast(this, c, t, r);
     if (c.def.passive.onCast) c.def.passive.onCast(this, c, slot);
-    this.ev({ t: 'cast', id: c.id, s: slot });
+    this.ev({ t: 'cast', id: c.id, s: slot, x: c.x | 0, y: c.y | 0 });
     if (c.order && c.order.type === 'move' && !c.dash) c.path = this.nav.findPath(c.x, c.y, c.order.x, c.order.y);
   }
   castSpell(c, slot, t) {
